@@ -28,3 +28,25 @@ export async function toggleFollowUserApi(targetUserId) {
   );
   return data;
 }
+
+/**
+ * POST /api/users/notifications/register-token (protected)
+ */
+export async function registerPushTokenApi(token) {
+  const { data } = await axiosInstance.post(
+    '/users/notifications/register-token',
+    { token }
+  );
+  return data;
+}
+
+/**
+ * POST /api/users/notifications/unregister-token (protected)
+ */
+export async function unregisterPushTokenApi(token) {
+  const { data } = await axiosInstance.post(
+    '/users/notifications/unregister-token',
+    { token }
+  );
+  return data;
+}

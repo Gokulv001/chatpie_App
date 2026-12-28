@@ -5,6 +5,10 @@ import { getToken, removeToken } from '../api/axiosInstance';
 import { AppLaunchSkeleton } from '../components/Skeleton';
 import { getMeApi, signOutApi } from '../module/auth/signin/api/signinApi';
 import { connectSocket, disconnectSocket } from '../utils/socketClient';
+import {
+  registerForPushNotifications,
+  unregisterPushNotifications,
+} from '../utils/pushNotifications';
 import AuthNavigator from './AuthNavigator';
 import MainTabNavigator from './MainTabNavigator';
 import ChatDetailScreen from '../module/chat/inbox/screen/ChatDetailScreen';
@@ -57,10 +61,11 @@ export default function AppNavigator() {
     restoreSession();
   }, []);
 
-  // Connect Socket.IO whenever authenticated, disconnect on logout
+  // Connect Socket.IO & register FCM push token whenever authenticated
   useEffect(() => {
     if (user?.userId) {
       connectSocket();
+      registerForPushNotifications();
     } else {
       disconnectSocket();
     }
@@ -75,6 +80,7 @@ export default function AppNavigator() {
   };
 
   const handleSignOut = async () => {
+    await unregisterPushNotifications();
     disconnectSocket();
     await signOutApi();
     setUser(null);

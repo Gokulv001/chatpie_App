@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "802582890581",
+    "project_id": "chatpie-1b3eb",
+    "storage_bucket": "chatpie-1b3eb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:802582890581:android:11f7393dc785893c28acdc",
+        "android_client_info": {
+          "package_name": "com.chatpix.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBu4IJkWD4qmu9SVQTClLsk3rRA0HQg1vw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
