@@ -1,0 +1,371 @@
+import React, { useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  Image,
+  TouchableOpacity,
+  Modal,
+  ActivityIndicator,
+  Platform,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import Avatar from '../../../../components/Avatar';
+import VerifiedBadge from '../../../../components/VerifiedBadge';
+import { FadeInView } from '../../../../components/Motion';
+import { downloadPostImage } from '../utils/downloadPost';
+
+const REPORT_REASONS = [
+  'Spam or misleading',
+  'Inappropriate content',
+  'Harassment or bullying',
+  'Violence or harmful content',
+  'Other',
+];
+
+export default function PostCard({
+  post,
+  onLike,
+  onSave,
+  onComment,
+  onNotInterested,
+  onReport,
+  onToast,
+}) {
+  const lastTapRef = useRef(0);
+  const [showBigHeart, setShowBigHeart] = useState(false);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [reportMode, setReportMode] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  const handleImagePress = () => {
+    const now = Date.now();
+    if (now - lastTapRef.current < 280) {
+      if (!post.isLiked) onLike(post.id);
+      setShowBigHeart(true);
+      setTimeout(() => setShowBigHeart(false), 650);
+    }
+    lastTapRef.current = now;
+  };
+
+  const handleShare = () => {
+    const shareText = `${post.user.username} on ChatPie: ${post.caption || ''}`;
+    if (Platform.OS === 'web' && navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(shareText).catch(() => {});
+    }
+    onToast?.('Post link copied to share!', 'info');
+  };
+
+  const handleDownload = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const result = await downloadPostImage(post);
+      onToast?.(`Saved to ${result.path}`, 'success');
+    } catch (err) {
+      onToast?.(err.message || 'Could not download post.', 'error');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const closeMenu = () => {
+    setMenuVisible(false);
+    setReportMode(false);
+  };
+
+  const handleSelectNotInterested = () => {
+    closeMenu();
+    onNotInterested?.(post.id);
+  };
+
+  const handleSelectReportReason = (reason) => {
+    closeMenu();
+    onReport?.(post.id, reason);
+  };
+
+  const authorAvatar =
+    post.user?.avatar ||
+    `https://ui-avatars.com/api/?name=${encodeURIComponent(
+      post.user?.name || post.user?.username || 'U'
+    )}&background=2563EB&color=fff`;
+
+  return (
+    <FadeInView duration={360} distance={18}>
+      <View
+        className="mx-4 mb-4 bg-white rounded-[28px] p-3.5 border border-gray-100"
+      style={{
+        shadowColor: '#111827',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.06,
+        shadowRadius: 16,
+        elevation: 3,
+      }}
+    >
+      {/* Author Header */}
+      <View className="flex-row items-center justify-between mb-3">
+        <View className="flex-row items-center flex-1 mr-2">
+          <Avatar uri={authorAvatar} size={42} hasStory={!post.isLiked} />
+          <View className="ml-3 flex-1">
+            <View className="flex-row items-center">
+              <Text
+                className="text-[14px] font-extrabold text-gray-900"
+                numberOfLines={1}
+              >
+                {post.user.name || post.user.username}
+              </Text>
+              {post.user.verified ? <VerifiedBadge size={14} /> : null}
+            </View>
+            <Text className="text-[11px] font-medium text-gray-400">
+              @{post.user.username} Â· {(post.timestamp || '').toLowerCase()}
+            </Text>
+          </View>
+        </View>
+
+        <TouchableOpacity
+          onPress={() => {
+            setReportMode(false);
+            setMenuVisible(true);
+          }}
+          className="w-9 h-9 rounded-2xl bg-gray-100 items-center justify-center"
+        >
+          <Ionicons name="ellipsis-horizontal" size={18} color="#374151" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Caption above media */}
+      {post.caption ? (
+        <Text className="text-[14px] text-gray-800 leading-5 mb-3">
+          {post.caption}
+        </Text>
+      ) : null}
+
+      {/* Rounded Inset Media Card */}
+      <TouchableOpacity
+        activeOpacity={0.95}
+        onPress={handleImagePress}
+        className="rounded-[22px] overflow-hidden relative bg-gray-100"
+      >
+        <Image
+          source={{ uri: post.image }}
+          style={{ width: '100%', height: 270 }}
+          resizeMode="cover"
+        />
+
+        {/* Floating location pill */}
+        {post.location ? (
+          <View className="absolute top-3 left-3 flex-row items-center bg-black/50 px-3 py-1.5 rounded-full">
+            <Ionicons name="location" size={12} color="#FFFFFF" />
+            <Text className="text-white text-[11px] font-semibold ml-1">
+              {post.location}
+            </Text>
+          </View>
+        ) : null}
+
+        {showBigHeart && (
+          <View className="absolute inset-0 items-center justify-center bg-black/15">
+            <Ionicons name="heart" size={88} color="rgba(37,99,235,0.95)" />
+          </View>
+        )}
+      </TouchableOpacity>
+
+      {/* Modern Pill Action Dock (Like, Comment, Share, Download, Bookmark) */}
+      <View className="flex-row items-center justify-between mt-3">
+        <View className="flex-row items-center gap-2">
+          <TouchableOpacity
+            onPress={() => onLike(post.id)}
+            activeOpacity={0.8}
+            className={`flex-row items-center px-3.5 py-2 rounded-full ${
+              post.isLiked ? 'bg-chatpie-soft' : 'bg-gray-100'
+            }`}
+          >
+            <Ionicons
+              name={post.isLiked ? 'heart' : 'heart-outline'}
+              size={18}
+              color={post.isLiked ? '#2563EB' : '#374151'}
+            />
+            <Text
+              className={`ml-1.5 text-xs font-bold ${
+                post.isLiked ? 'text-chatpie-primary' : 'text-gray-700'
+              }`}
+            >
+              {(post.likes || 0).toLocaleString()}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => onComment(post)}
+            activeOpacity={0.8}
+            className="flex-row items-center px-3.5 py-2 rounded-full bg-gray-100"
+          >
+            <Ionicons name="chatbubble-outline" size={17} color="#374151" />
+            <Text className="ml-1.5 text-xs font-bold text-gray-700">
+              {(post.comments || []).length}
+            </Text>
+          </TouchableOpacity>
+
+          {/* Views count */}
+          <View className="flex-row items-center px-3 py-2 rounded-full bg-gray-100">
+            <Ionicons name="eye-outline" size={16} color="#6B7280" />
+            <Text className="ml-1 text-xs font-bold text-gray-600">
+              {(post.viewsCount || 0).toLocaleString()}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            onPress={handleShare}
+            activeOpacity={0.8}
+            className="w-9 h-9 rounded-full bg-gray-100 items-center justify-center"
+          >
+            <Ionicons name="arrow-redo-outline" size={18} color="#374151" />
+          </TouchableOpacity>
+
+          {/* Download button near Share */}
+          <TouchableOpacity
+            onPress={handleDownload}
+            disabled={downloading}
+            activeOpacity={0.8}
+            className="w-9 h-9 rounded-full bg-gray-100 items-center justify-center"
+          >
+            {downloading ? (
+              <ActivityIndicator size="small" color="#2563EB" />
+            ) : (
+              <Ionicons name="download-outline" size={18} color="#374151" />
+            )}
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity
+          onPress={() => onSave(post.id)}
+          activeOpacity={0.8}
+          className={`w-9 h-9 rounded-full items-center justify-center ${
+            post.isSaved ? 'bg-gray-900' : 'bg-gray-100'
+          }`}
+        >
+          <Ionicons
+            name={post.isSaved ? 'bookmark' : 'bookmark-outline'}
+            size={17}
+            color={post.isSaved ? '#FFFFFF' : '#374151'}
+          />
+        </TouchableOpacity>
+      </View>
+
+      {/* Top comment preview */}
+      {(post.comments || []).length > 0 && (
+        <TouchableOpacity
+          onPress={() => onComment(post)}
+          className="mt-3 pt-2.5 border-t border-gray-100 flex-row items-center justify-between"
+        >
+          <Text numberOfLines={1} className="text-xs text-gray-500 flex-1 mr-2">
+            <Text className="font-bold text-gray-800">
+              {post.comments[post.comments.length - 1].username}{' '}
+            </Text>
+            {post.comments[post.comments.length - 1].text}
+          </Text>
+          <Text className="text-[11px] font-bold text-chatpie-primary">
+            View all
+          </Text>
+        </TouchableOpacity>
+      )}
+
+      {/* Three-Dot Options Bottom Sheet (Not Interested & Report) */}
+      <Modal
+        visible={menuVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={closeMenu}
+      >
+        <TouchableOpacity
+          className="flex-1 bg-black/40"
+          activeOpacity={1}
+          onPress={closeMenu}
+        />
+        <View className="bg-white rounded-t-3xl px-5 pt-3 pb-7">
+          <View className="items-center mb-4">
+            <View className="w-10 h-1 rounded-full bg-gray-300" />
+          </View>
+
+          {!reportMode ? (
+            <View className="gap-2">
+              <Text className="text-xs font-extrabold uppercase tracking-wider text-gray-400 mb-1">
+                Post Options
+              </Text>
+
+              <TouchableOpacity
+                onPress={handleSelectNotInterested}
+                activeOpacity={0.8}
+                className="flex-row items-center bg-gray-50 rounded-2xl px-4 py-3.5"
+              >
+                <View className="w-9 h-9 rounded-xl bg-gray-200 items-center justify-center mr-3">
+                  <Ionicons name="eye-off-outline" size={18} color="#374151" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-sm font-bold text-gray-900">
+                    Not Interested
+                  </Text>
+                  <Text className="text-[11px] text-gray-500">
+                    Hide this post from your ChatPie feed
+                  </Text>
+                </View>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setReportMode(true)}
+                activeOpacity={0.8}
+                className="flex-row items-center bg-red-50 rounded-2xl px-4 py-3.5"
+              >
+                <View className="w-9 h-9 rounded-xl bg-red-100 items-center justify-center mr-3">
+                  <Ionicons name="flag-outline" size={18} color="#EF4444" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-sm font-bold text-red-600">
+                    Report Post
+                  </Text>
+                  <Text className="text-[11px] text-red-400">
+                    Let us know if something is wrong
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#EF4444" />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={closeMenu}
+                className="mt-2 py-3 rounded-2xl bg-gray-100 items-center"
+              >
+                <Text className="text-sm font-bold text-gray-700">Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View className="gap-2">
+              <View className="flex-row items-center mb-1">
+                <TouchableOpacity
+                  onPress={() => setReportMode(false)}
+                  className="mr-2 p-1"
+                >
+                  <Ionicons name="arrow-back" size={20} color="#111827" />
+                </TouchableOpacity>
+                <Text className="text-base font-extrabold text-gray-900">
+                  Why are you reporting?
+                </Text>
+              </View>
+
+              {REPORT_REASONS.map((reason) => (
+                <TouchableOpacity
+                  key={reason}
+                  onPress={() => handleSelectReportReason(reason)}
+                  activeOpacity={0.8}
+                  className="flex-row items-center justify-between bg-gray-50 rounded-2xl px-4 py-3.5"
+                >
+                  <Text className="text-sm font-semibold text-gray-800">
+                    {reason}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={16} color="#9CA3AF" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </View>
+      </Modal>
+    </View>
+    </FadeInView>
+  );
+}

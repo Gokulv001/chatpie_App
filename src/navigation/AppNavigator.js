@@ -1,0 +1,133 @@
+import React, { useEffect, useState } from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { getToken, removeToken } from '../api/axiosInstance';
+import { AppLaunchSkeleton } from '../components/Skeleton';
+import { getMeApi, signOutApi } from '../module/auth/signin/api/signinApi';
+import { connectSocket, disconnectSocket } from '../utils/socketClient';
+import AuthNavigator from './AuthNavigator';
+import MainTabNavigator from './MainTabNavigator';
+import ChatDetailScreen from '../module/chat/inbox/screen/ChatDetailScreen';
+import ShakeAndChatScreen from '../module/chat/shake/screen/ShakeAndChatScreen';
+import NotificationsScreen from '../module/notifications/activity/screen/NotificationsScreen';
+import EditProfileScreen from '../module/profile/user/screen/EditProfileScreen';
+import SettingsScreen from '../module/profile/user/screen/SettingsScreen';
+
+const Stack = createNativeStackNavigator();
+
+const normalizeUser = (userData = {}) => ({
+  userId: userData.userId || userData.id || '',
+  fullName: userData.fullName || userData.name || '',
+  name: userData.fullName || userData.name || '',
+  username: userData.username || '',
+  email: userData.email || '',
+  phone: userData.phone || '',
+  avatar: userData.avatar || '',
+  bio: userData.bio || '',
+  website: userData.website || '',
+  authProvider: userData.authProvider || 'local',
+  verified: Boolean(userData.verified),
+  followers: userData.followers ?? userData.followersCount ?? 0,
+  following: userData.following ?? userData.followingCount ?? 0,
+  postsCount: userData.postsCount ?? 0,
+  profileCompletion: userData.profileCompletion || null,
+});
+
+export default function AppNavigator() {
+  const [user, setUser] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    const restoreSession = async () => {
+      try {
+        const token = await getToken();
+        if (token) {
+          const res = await getMeApi();
+          if (res?.success && res?.user) {
+            setUser(normalizeUser(res.user));
+          }
+        }
+      } catch {
+        await removeToken();
+      } finally {
+        setCheckingSession(false);
+      }
+    };
+
+    restoreSession();
+  }, []);
+
+  // Connect Socket.IO whenever authenticated, disconnect on logout
+  useEffect(() => {
+    if (user?.userId) {
+      connectSocket();
+    } else {
+      disconnectSocket();
+    }
+  }, [user?.userId]);
+
+  const handleSignIn = (userData = {}) => {
+    setUser(normalizeUser(userData));
+  };
+
+  const handleSignUp = (userData = {}) => {
+    setUser(normalizeUser(userData));
+  };
+
+  const handleSignOut = async () => {
+    disconnectSocket();
+    await signOutApi();
+    setUser(null);
+  };
+
+  const handleUpdateProfile = (updates) => {
+    setUser((prev) => (prev ? normalizeUser({ ...prev, ...updates }) : prev));
+  };
+
+  if (checkingSession) {
+    return <AppLaunchSkeleton />;
+  }
+
+  return (
+    <NavigationContainer>
+      {user ? (
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="MainTabs">
+            {(props) => (
+              <MainTabNavigator
+                {...props}
+                user={user}
+                onSignOut={handleSignOut}
+              />
+            )}
+          </Stack.Screen>
+          <Stack.Screen name="ChatDetail">
+            {(props) => <ChatDetailScreen {...props} user={user} />}
+          </Stack.Screen>
+          <Stack.Screen name="ShakeAndChat" component={ShakeAndChatScreen} />
+          <Stack.Screen name="Notifications" component={NotificationsScreen} />
+          <Stack.Screen name="EditProfile">
+            {(props) => (
+              <EditProfileScreen
+                {...props}
+                user={user}
+                onUpdateProfile={handleUpdateProfile}
+              />
+            )}
+          </Stack.Screen>
+          <Stack.Screen name="Settings">
+            {(props) => (
+              <SettingsScreen
+                {...props}
+                user={user}
+                onSignOut={handleSignOut}
+              />
+            )}
+          </Stack.Screen>
+        </Stack.Navigator>
+      ) : (
+        <AuthNavigator onSignIn={handleSignIn} onSignUp={handleSignUp} />
+      )}
+    </NavigationContainer>
+  );
+}
