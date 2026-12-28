@@ -80,10 +80,20 @@ export default function AppNavigator() {
   };
 
   const handleSignOut = async () => {
-    await unregisterPushNotifications();
-    disconnectSocket();
-    await signOutApi();
-    setUser(null);
+    try {
+      await unregisterPushNotifications();
+    } catch {
+      // Ignore push cleanup errors on logout
+    }
+    try {
+      await signOutApi();
+    } catch {
+      // Always continue to login even if /signout API fails or returns 401
+    } finally {
+      await removeToken();
+      disconnectSocket();
+      setUser(null);
+    }
   };
 
   const handleUpdateProfile = (updates) => {

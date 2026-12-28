@@ -86,12 +86,9 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
   const handleLogoutPress = async () => {
     setLoggingOut(true);
     try {
-      await logoutApi();
-      showToast('Signed out successfully.', 'success');
-      setTimeout(() => onSignOut?.(), 250);
-    } catch (err) {
+      await onSignOut?.();
+    } finally {
       setLoggingOut(false);
-      showToast(err.message || 'Failed to log out.', 'error');
     }
   };
 
