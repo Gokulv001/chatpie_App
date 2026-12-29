@@ -413,6 +413,18 @@ export default function HomeScreen({ navigation, user, unreadChatCount = 0 }) {
             onNotInterested={handleNotInterested}
             onReport={handleReport}
             onToast={showToast}
+            onPressUser={(author) => {
+              const targetId = author?.userId || author?.id;
+              if (!targetId) return;
+              if (targetId === (user?.userId || user?.id)) {
+                navigation.navigate('ProfileTab');
+              } else {
+                navigation.navigate('UserProfile', {
+                  userId: targetId,
+                  previewUser: author,
+                });
+              }
+            }}
           />
         )}
         contentContainerStyle={{ paddingBottom: 24 }}

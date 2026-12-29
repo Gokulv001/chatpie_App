@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Image,
   Modal,
-  ActivityIndicator,
   RefreshControl,
   useWindowDimensions,
 } from 'react-native';
@@ -15,44 +14,65 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import Avatar from '../../../../components/Avatar';
+import VerifiedBadge from '../../../../components/VerifiedBadge';
 import Toast from '../../../../components/Toast';
 import ConnectionLost from '../../../../components/ConnectionLost';
 import { ExploreGridSkeleton } from '../../../../components/Skeleton';
-import { fetchExploreApi, recordExplorePostViewApi } from '../api/exploreApi';
+import {
+  fetchExploreApi,
+  recordExplorePostViewApi,
+  searchUsersExploreApi,
+} from '../api/exploreApi';
 
-export default function ExploreScreen() {
+export default function ExploreScreen({ navigation }) {
   const { width } = useWindowDimensions();
   const containerWidth = Math.min(width, 900);
   const columns = width >= 768 ? 4 : 3;
   const tileSize = Math.floor((containerWidth - (columns - 1) * 2) / columns);
+
   const [query, setQuery] = useState('');
   const [items, setItems] = useState([]);
+  const [matchedUsers, setMatchedUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [connectionLost, setConnectionLost] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [toast, setToast] = useState(null);
 
+  const debounceRef = useRef(null);
+  const requestIdRef = useRef(0);
+
   const showToast = (message, type = 'error') => {
     setToast({ message, type, id: Date.now() });
   };
 
-  const loadExplore = useCallback(async (q = query) => {
+  const loadExplore = useCallback(async (q = '') => {
+    const reqId = ++requestIdRef.current;
     try {
       setConnectionLost(false);
-      const res = await fetchExploreApi(q);
-      setItems(res.items);
+      const trimmed = String(q || '').trim();
+      const [postsRes, usersRes] = await Promise.all([
+        fetchExploreApi(trimmed),
+        trimmed ? searchUsersExploreApi(trimmed).catch(() => []) : Promise.resolve([]),
+      ]);
+
+      if (reqId !== requestIdRef.current) return;
+      setItems(postsRes.items);
+      setMatchedUsers(usersRes);
     } catch (err) {
+      if (reqId !== requestIdRef.current) return;
       if (err.isConnectionLost) {
         setConnectionLost(true);
       } else {
         showToast(err.message || 'Connection lost. Please try again.', 'error');
       }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (reqId === requestIdRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [query]);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -60,10 +80,18 @@ export default function ExploreScreen() {
     }, [loadExplore, query])
   );
 
+  // Debounced search as user types
   const handleSearchChange = (text) => {
     setQuery(text);
-    loadExplore(text);
+    clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      loadExplore(text);
+    }, 300);
   };
+
+  useEffect(() => {
+    return () => clearTimeout(debounceRef.current);
+  }, []);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -91,11 +119,23 @@ export default function ExploreScreen() {
     }
   };
 
+  const openUserProfile = (person) => {
+    const targetId = person?.userId || person?.id;
+    if (!targetId) return;
+    setSelectedItem(null);
+    navigation?.navigate('UserProfile', {
+      userId: targetId,
+      previewUser: person,
+    });
+  };
+
   const getAvatar = (user) =>
     user?.avatar ||
     `https://ui-avatars.com/api/?name=${encodeURIComponent(
       user?.name || user?.username || 'U'
     )}&background=2563EB&color=fff`;
+
+  const isSearching = Boolean(query.trim());
 
   return (
     <SafeAreaView className="flex-1 bg-white" edges={['top']}>
@@ -106,25 +146,24 @@ export default function ExploreScreen() {
         style={{ width: '100%', maxWidth: 900, alignSelf: 'center' }}
         className="px-4 py-3"
       >
-        <View className="flex-row items-center bg-gray-100 rounded-2xl px-3.5 h-11">
-          <Ionicons name="search" size={18} color="#6B7280" />
+        <View className="flex-row items-center bg-slate-100 rounded-2xl px-3.5 h-11">
+          <Ionicons name="search" size={18} color="#64748B" />
           <TextInput
-            className="flex-1 ml-2.5 text-sm text-gray-900"
-            placeholder="Search public posts, users, places..."
-            placeholderTextColor="#9CA3AF"
+            className="flex-1 ml-2.5 text-sm text-slate-900"
+            placeholder="Search username, location, or caption..."
+            placeholderTextColor="#94A3B8"
             value={query}
             onChangeText={handleSearchChange}
             style={{ outlineStyle: 'none' }}
           />
           {query ? (
             <TouchableOpacity onPress={() => handleSearchChange('')}>
-              <Ionicons name="close-circle" size={18} color="#9CA3AF" />
+              <Ionicons name="close-circle" size={18} color="#94A3B8" />
             </TouchableOpacity>
           ) : null}
         </View>
       </View>
 
-      {/* 3-Column Public Posts Grid (Instagram style) */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -135,64 +174,128 @@ export default function ExploreScreen() {
           />
         }
       >
-        {loading ? (
-          <ExploreGridSkeleton count={12} />
-        ) : connectionLost ? (
-          <ConnectionLost
-            onRetry={() => {
-              setLoading(true);
-              loadExplore(query);
-            }}
-          />
-        ) : items.length > 0 ? (
-          <View
-            style={{
-              width: '100%',
-              maxWidth: 900,
-              alignSelf: 'center',
-              gap: 2,
-            }}
-            className="flex-row flex-wrap"
-          >
-            {items.map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                activeOpacity={0.85}
-                onPress={() => handleOpenPost(item)}
-                style={{ width: tileSize, height: tileSize }}
-                className="relative"
-              >
-                <Image
-                  source={{ uri: item.image }}
-                  style={{ width: '100%', height: '100%', backgroundColor: '#F3F4F6' }}
-                  resizeMode="cover"
-                />
-                {/* Views count badge like Instagram */}
-                <View className="absolute bottom-2 left-2 flex-row items-center bg-black/55 px-2 py-0.5 rounded-full">
-                  <Ionicons name="eye-outline" size={11} color="#FFFFFF" />
-                  <Text className="text-white text-[10px] font-bold ml-1">
-                    {item.viewsCount || 0}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
-        ) : (
-          <View className="items-center justify-center py-20 px-6">
-            <Ionicons name="globe-outline" size={42} color="#D1D5DB" />
-            <Text className="text-gray-700 font-bold text-sm mt-3">
-              No public posts found
+        <View style={{ width: '100%', maxWidth: 900, alignSelf: 'center' }}>
+          {/* Matching Users Section (shown while searching) */}
+          {isSearching && matchedUsers.length > 0 && (
+            <View className="px-4 pb-3">
+              <Text className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+                Accounts
+              </Text>
+              <View className="bg-slate-50 rounded-2xl border border-slate-100 overflow-hidden">
+                {matchedUsers.map((person, idx) => (
+                  <TouchableOpacity
+                    key={person.id}
+                    onPress={() => openUserProfile(person)}
+                    activeOpacity={0.75}
+                    className={`flex-row items-center px-3.5 py-2.5 ${
+                      idx < matchedUsers.length - 1 ? 'border-b border-slate-100' : ''
+                    }`}
+                  >
+                    <Avatar uri={getAvatar(person)} size={40} />
+                    <View className="ml-3 flex-1">
+                      <View className="flex-row items-center">
+                        <Text className="text-sm font-bold text-slate-900">
+                          {person.name}
+                        </Text>
+                        {person.verified ? <VerifiedBadge size={13} /> : null}
+                      </View>
+                      <Text className="text-xs text-slate-500">
+                        @{person.username}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={17} color="#94A3B8" />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          )}
+
+          {/* Section label when searching */}
+          {isSearching && items.length > 0 && (
+            <Text className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 px-4 pb-2">
+              Posts
             </Text>
-            <Text className="text-gray-400 text-xs mt-1 text-center">
-              {query
-                ? `No public results for "${query}".`
-                : 'Posts from public accounts will appear here automatically.'}
-            </Text>
-          </View>
-        )}
+          )}
+
+          {/* Posts Grid */}
+          {loading ? (
+            <ExploreGridSkeleton count={12} />
+          ) : connectionLost ? (
+            <ConnectionLost
+              onRetry={() => {
+                setLoading(true);
+                loadExplore(query);
+              }}
+            />
+          ) : items.length > 0 ? (
+            <View className="flex-row flex-wrap" style={{ gap: 2 }}>
+              {items.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  activeOpacity={0.85}
+                  onPress={() => handleOpenPost(item)}
+                  style={{ width: tileSize, height: tileSize }}
+                  className="relative"
+                >
+                  <Image
+                    source={{ uri: item.image }}
+                    style={{ width: '100%', height: '100%', backgroundColor: '#F1F5F9' }}
+                    resizeMode="cover"
+                  />
+
+                  {/* Top location badge if present */}
+                  {item.location ? (
+                    <View className="absolute top-1.5 left-1.5 right-1.5 flex-row">
+                      <View className="flex-row items-center bg-black/55 px-2 py-0.5 rounded-full max-w-full">
+                        <Ionicons name="location" size={9} color="#FFFFFF" />
+                        <Text
+                          numberOfLines={1}
+                          className="text-white text-[9px] font-bold ml-0.5"
+                        >
+                          {item.location}
+                        </Text>
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {/* Bottom username + views count pills */}
+                  <View className="absolute bottom-1.5 left-1.5 right-1.5 flex-row items-center justify-between gap-1">
+                    <View className="flex-row items-center bg-black/55 px-2 py-0.5 rounded-full flex-shrink">
+                      <Text
+                        numberOfLines={1}
+                        className="text-white text-[9px] font-bold"
+                      >
+                        @{item.user?.username}
+                      </Text>
+                    </View>
+
+                    <View className="flex-row items-center bg-black/55 px-1.5 py-0.5 rounded-full">
+                      <Ionicons name="eye-outline" size={10} color="#FFFFFF" />
+                      <Text className="text-white text-[9px] font-bold ml-0.5">
+                        {item.viewsCount || 0}
+                      </Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : matchedUsers.length === 0 ? (
+            <View className="items-center justify-center py-20 px-6">
+              <Ionicons name="search-outline" size={42} color="#CBD5E1" />
+              <Text className="text-slate-700 font-bold text-sm mt-3">
+                {isSearching ? 'No matching users or posts' : 'No public posts found'}
+              </Text>
+              <Text className="text-slate-400 text-xs mt-1 text-center">
+                {isSearching
+                  ? `No users, locations, or posts matched "${query}".`
+                  : 'Posts from public accounts will appear here automatically.'}
+              </Text>
+            </View>
+          ) : null}
+        </View>
       </ScrollView>
 
-      {/* Quick Preview Modal with Author + Views + Likes */}
+      {/* Quick Preview Modal with clickable Author -> UserProfile */}
       <Modal
         visible={Boolean(selectedItem)}
         transparent
@@ -207,20 +310,24 @@ export default function ExploreScreen() {
           {selectedItem ? (
             <View className="bg-white rounded-3xl overflow-hidden w-full max-w-sm">
               <View className="flex-row items-center justify-between px-4 py-3">
-                <View className="flex-row items-center">
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => openUserProfile(selectedItem.user)}
+                  className="flex-row items-center flex-1 mr-2"
+                >
                   <Avatar uri={getAvatar(selectedItem.user)} size={34} />
                   <View className="ml-2.5">
-                    <Text className="text-sm font-bold text-gray-900">
+                    <Text className="text-sm font-bold text-slate-900">
                       {selectedItem.user?.name || selectedItem.user?.username}
                     </Text>
-                    <Text className="text-[11px] text-gray-400">
+                    <Text className="text-[11px] text-slate-400">
                       @{selectedItem.user?.username}
-                      {selectedItem.location ? ` Â· ${selectedItem.location}` : ''}
+                      {selectedItem.location ? ` · ${selectedItem.location}` : ''}
                     </Text>
                   </View>
-                </View>
+                </TouchableOpacity>
                 <TouchableOpacity onPress={() => setSelectedItem(null)}>
-                  <Ionicons name="close" size={22} color="#374151" />
+                  <Ionicons name="close" size={22} color="#334155" />
                 </TouchableOpacity>
               </View>
               <Image
@@ -230,20 +337,20 @@ export default function ExploreScreen() {
               />
               <View className="px-4 py-3">
                 {selectedItem.caption ? (
-                  <Text numberOfLines={2} className="text-sm text-gray-800 mb-2.5">
+                  <Text numberOfLines={2} className="text-sm text-slate-800 mb-2.5">
                     {selectedItem.caption}
                   </Text>
                 ) : null}
                 <View className="flex-row items-center gap-2.5">
-                  <View className="flex-row items-center bg-chatpie-soft px-3 py-1 rounded-full">
+                  <View className="flex-row items-center bg-blue-50 px-3 py-1 rounded-full">
                     <Ionicons name="heart" size={14} color="#2563EB" />
                     <Text className="ml-1 text-xs font-bold text-chatpie-primary">
                       {selectedItem.likes || 0}
                     </Text>
                   </View>
-                  <View className="flex-row items-center bg-gray-100 px-3 py-1 rounded-full">
-                    <Ionicons name="eye-outline" size={14} color="#4B5563" />
-                    <Text className="ml-1 text-xs font-bold text-gray-700">
+                  <View className="flex-row items-center bg-slate-100 px-3 py-1 rounded-full">
+                    <Ionicons name="eye-outline" size={14} color="#475569" />
+                    <Text className="ml-1 text-xs font-bold text-slate-700">
                       {selectedItem.viewsCount || 0} views
                     </Text>
                   </View>

@@ -16,6 +16,7 @@ import ShakeAndChatScreen from '../module/chat/shake/screen/ShakeAndChatScreen';
 import NotificationsScreen from '../module/notifications/activity/screen/NotificationsScreen';
 import EditProfileScreen from '../module/profile/user/screen/EditProfileScreen';
 import SettingsScreen from '../module/profile/user/screen/SettingsScreen';
+import UserProfileScreen from '../module/profile/user/screen/UserProfileScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -140,6 +141,7 @@ export default function AppNavigator() {
               />
             )}
           </Stack.Screen>
+          <Stack.Screen name="UserProfile" component={UserProfileScreen} />
         </Stack.Navigator>
       ) : (
         <AuthNavigator onSignIn={handleSignIn} onSignUp={handleSignUp} />

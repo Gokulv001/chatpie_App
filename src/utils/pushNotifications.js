@@ -9,11 +9,13 @@ import {
 
 const PUSH_TOKEN_KEY = 'chatpie_fcm_token';
 
-// Display foreground notifications cleanly on Android & iOS
+// Display foreground notifications cleanly on Android & iOS (SDK 58 compatible)
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowAlert: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
       shouldPlaySound: true,
       shouldSetBadge: true,
     }),

@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -398,111 +398,145 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                 </Text>
               </View>
             }
-            renderItem={({ item }) => {
+            renderItem={({ item, index }) => {
               const isMe = item.senderId === myUserId;
+              const isLastMessage = index === messages.length - 1;
+              const isLastMyMessage =
+                isMe &&
+                messages
+                  .slice(index + 1)
+                  .every((m) => m.senderId !== myUserId);
               const isSeen =
                 isMe &&
                 Array.isArray(item.seenBy) &&
                 item.seenBy.some((id) => id !== myUserId);
 
               return (
-                <TouchableOpacity
-                  activeOpacity={0.88}
-                  onLongPress={() => !item.isDeleted && setSelectedMsg(item)}
-                  className={`flex-row ${isMe ? 'justify-end' : 'justify-start'}`}
-                >
-                  <View className="max-w-[78%]">
-                    <View
-                      className={`rounded-2xl overflow-hidden ${
-                        item.mediaUrl ? 'p-1.5' : 'px-4 py-2.5'
-                      } ${
-                        item.isDeleted
-                          ? 'bg-gray-200'
-                          : isMe
-                          ? 'bg-chatpie-primary rounded-br-sm'
-                          : 'bg-white border border-gray-100 rounded-bl-sm'
-                      }`}
-                    >
-                      {item.replyTo ? (
-                        <View className="bg-black/10 rounded-lg px-2.5 py-1.5 mb-1.5">
-                          <Text
-                            numberOfLines={1}
-                            className={`text-[11px] ${
-                              isMe ? 'text-white/90' : 'text-gray-600'
-                            }`}
-                          >
-                            {item.replyTo.text}
-                          </Text>
-                        </View>
-                      ) : null}
-
-                      {item.mediaUrl ? (
-                        <Image
-                          source={{ uri: item.mediaUrl }}
-                          style={{ width: 220, height: 220, borderRadius: 14 }}
-                          resizeMode="cover"
-                        />
-                      ) : null}
-
-                      {item.text ? (
-                        <Text
-                          className={`text-sm leading-5 ${
-                            item.isDeleted
-                              ? 'italic text-gray-500'
-                              : isMe
-                              ? 'text-white'
-                              : 'text-gray-900'
-                          } ${item.mediaUrl ? 'px-2 pt-1.5' : ''}`}
-                        >
-                          {item.text}
-                        </Text>
-                      ) : null}
-
-                      <View className={`flex-row items-center justify-end mt-1 gap-1 ${item.mediaUrl ? 'px-2 pb-1' : ''}`}>
-                        {item.isEdited && !item.isDeleted ? (
-                          <Text
-                            className={`text-[9px] ${
-                              isMe ? 'text-white/70' : 'text-gray-400'
-                            }`}
-                          >
-                            edited
-                          </Text>
-                        ) : null}
-                        <Text
-                          className={`text-[10px] ${
-                            item.isDeleted
-                              ? 'text-gray-500'
-                              : isMe
-                              ? 'text-white/75'
-                              : 'text-gray-400'
-                          }`}
-                        >
-                          {item.time}
-                        </Text>
-                        {isMe && !item.isDeleted && (
-                          <Ionicons
-                            name="checkmark-done"
-                            size={13}
-                            color={isSeen ? '#93C5FD' : 'rgba(255,255,255,0.7)'}
-                          />
-                        )}
-                      </View>
-                    </View>
-
-                    {/* Reactions pill */}
-                    {item.reactions?.length > 0 && (
+                <View>
+                  <TouchableOpacity
+                    activeOpacity={0.88}
+                    onLongPress={() => !item.isDeleted && setSelectedMsg(item)}
+                    className={`flex-row ${isMe ? 'justify-end' : 'justify-start'}`}
+                  >
+                    <View className="max-w-[78%]">
                       <View
-                        className={`flex-row bg-white border border-gray-200 rounded-full px-2 py-0.5 -mt-2 self-${
-                          isMe ? 'end' : 'start'
+                        className={`rounded-2xl overflow-hidden ${
+                          item.mediaUrl ? 'p-1.5' : 'px-4 py-2.5'
+                        } ${
+                          item.isDeleted
+                            ? 'bg-gray-200'
+                            : isMe
+                            ? 'bg-chatpie-primary rounded-br-sm'
+                            : 'bg-white border border-gray-100 rounded-bl-sm'
                         }`}
                       >
-                        <Text className="text-xs">
-                          {item.reactions.map((r) => r.emoji).join(' ')}
-                        </Text>
+                        {item.replyTo ? (
+                          <View className="bg-black/10 rounded-lg px-2.5 py-1.5 mb-1.5">
+                            <Text
+                              numberOfLines={1}
+                              className={`text-[11px] ${
+                                isMe ? 'text-white/90' : 'text-gray-600'
+                              }`}
+                            >
+                              {item.replyTo.text}
+                            </Text>
+                          </View>
+                        ) : null}
+
+                        {item.mediaUrl ? (
+                          <Image
+                            source={{ uri: item.mediaUrl }}
+                            style={{ width: 220, height: 220, borderRadius: 14 }}
+                            resizeMode="cover"
+                          />
+                        ) : null}
+
+                        {item.text ? (
+                          <Text
+                            className={`text-sm leading-5 ${
+                              item.isDeleted
+                                ? 'italic text-gray-500'
+                                : isMe
+                                ? 'text-white'
+                                : 'text-gray-900'
+                            } ${item.mediaUrl ? 'px-2 pt-1.5' : ''}`}
+                          >
+                            {item.text}
+                          </Text>
+                        ) : null}
+
+                        <View className={`flex-row items-center justify-end mt-1 gap-1 ${item.mediaUrl ? 'px-2 pb-1' : ''}`}>
+                          {item.isEdited && !item.isDeleted ? (
+                            <Text
+                              className={`text-[9px] ${
+                                isMe ? 'text-white/70' : 'text-gray-400'
+                              }`}
+                            >
+                              edited
+                            </Text>
+                          ) : null}
+                          <Text
+                            className={`text-[10px] ${
+                              item.isDeleted
+                                ? 'text-gray-500'
+                                : isMe
+                                ? 'text-white/75'
+                                : 'text-gray-400'
+                            }`}
+                          >
+                            {item.time}
+                          </Text>
+                          {isMe && !item.isDeleted && (
+                            <Ionicons
+                              name={isSeen ? 'checkmark-done' : 'checkmark'}
+                              size={13}
+                              color={isSeen ? '#BAE6FD' : 'rgba(255,255,255,0.75)'}
+                            />
+                          )}
+                        </View>
                       </View>
-                    )}
-                  </View>
-                </TouchableOpacity>
+
+                      {/* Reactions pill */}
+                      {item.reactions?.length > 0 && (
+                        <View
+                          className={`flex-row bg-white border border-gray-200 rounded-full px-2 py-0.5 -mt-2 self-${
+                            isMe ? 'end' : 'start'
+                          }`}
+                        >
+                          <Text className="text-xs">
+                            {item.reactions.map((r) => r.emoji).join(' ')}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+
+                  {/* Instagram-style Seen / Sent status under latest sent message */}
+                  {isLastMyMessage && !item.isDeleted && (
+                    <View className="flex-row items-center justify-end mt-1 pr-0.5 gap-1">
+                      {isSeen ? (
+                        <>
+                          <Image
+                            source={{ uri: otherAvatar }}
+                            style={{
+                              width: 14,
+                              height: 14,
+                              borderRadius: 7,
+                              backgroundColor: '#E2E8F0',
+                            }}
+                          />
+                          <Text className="text-[11px] font-semibold text-slate-500">
+                            Seen
+                          </Text>
+                        </>
+                      ) : isLastMessage ? (
+                        <Text className="text-[11px] font-medium text-slate-400">
+                          Sent
+                        </Text>
+                      ) : null}
+                    </View>
+                  )}
+                </View>
               );
             }}
           />

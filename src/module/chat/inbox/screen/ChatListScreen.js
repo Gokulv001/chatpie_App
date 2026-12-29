@@ -27,18 +27,14 @@ import {
   startConversationApi,
   toggleConversationFlagApi,
 } from '../api/chatApi';
-import { getSettingsApi } from '../../../profile/user/api/profileApi';
 
-const PUBLIC_TABS = [
+const TABS = [
   { key: 'primary', label: 'Primary' },
   { key: 'general', label: 'General' },
   { key: 'requests', label: 'Requests' },
 ];
 
-const PRIVATE_TABS = [{ key: 'requests', label: 'Requests' }];
-
 export default function ChatListScreen({ navigation, user, onUnreadCountChange }) {
-  const [isPrivateAccount, setIsPrivateAccount] = useState(false);
   const [activeTab, setActiveTab] = useState('primary');
   const [conversations, setConversations] = useState([]);
   const [requestCount, setRequestCount] = useState(0);
@@ -49,7 +45,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
   const [connectionLost, setConnectionLost] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const visibleTabs = isPrivateAccount ? PRIVATE_TABS : PUBLIC_TABS;
+  const visibleTabs = TABS;
 
   // New chat modal
   const [newChatOpen, setNewChatOpen] = useState(false);
@@ -85,30 +81,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
 
   useFocusEffect(
     useCallback(() => {
-      let active = true;
-      const syncPrivacyAndLoad = async () => {
-        let nextTab = activeTab;
-        try {
-          const settingsRes = await getSettingsApi();
-          const priv = Boolean(settingsRes?.settings?.privateAccount);
-          if (!active) return;
-          setIsPrivateAccount(priv);
-          if (priv) {
-            nextTab = 'requests';
-            setActiveTab('requests');
-          }
-        } catch {
-          // Keep current state if settings check fails
-        }
-        if (active) {
-          loadConversations(nextTab, query);
-        }
-      };
-
-      syncPrivacyAndLoad();
-      return () => {
-        active = false;
-      };
+      loadConversations(activeTab, query);
     }, [activeTab, loadConversations, query])
   );
 
@@ -368,8 +341,8 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
         })}
       </View>
 
-      {/* Active Now Strip (hidden for Private Account mode) */}
-      {!isPrivateAccount && onlineConversations.length > 0 && (
+      {/* Active Now Strip */}
+      {onlineConversations.length > 0 && (
         <View className="py-2">
           <ScrollView
             horizontal

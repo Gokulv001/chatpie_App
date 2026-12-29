@@ -30,6 +30,7 @@ export default function PostCard({
   onNotInterested,
   onReport,
   onToast,
+  onPressUser,
 }) {
   const lastTapRef = useRef(0);
   const [showBigHeart, setShowBigHeart] = useState(false);
@@ -101,9 +102,13 @@ export default function PostCard({
         elevation: 3,
       }}
     >
-      {/* Author Header */}
+      {/* Author Header (clickable -> opens user profile like Instagram) */}
       <View className="flex-row items-center justify-between mb-3">
-        <View className="flex-row items-center flex-1 mr-2">
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={() => onPressUser?.(post.user)}
+          className="flex-row items-center flex-1 mr-2"
+        >
           <Avatar uri={authorAvatar} size={42} hasStory={!post.isLiked} />
           <View className="ml-3 flex-1">
             <View className="flex-row items-center">
@@ -116,10 +121,10 @@ export default function PostCard({
               {post.user.verified ? <VerifiedBadge size={14} /> : null}
             </View>
             <Text className="text-[11px] font-medium text-gray-400">
-              @{post.user.username} Â· {(post.timestamp || '').toLowerCase()}
+              @{post.user.username} {'\u00B7'} {(post.timestamp || '').toLowerCase()}
             </Text>
           </View>
-        </View>
+        </TouchableOpacity>
 
         <TouchableOpacity
           onPress={() => {
