@@ -24,9 +24,24 @@ import {
   markConversationSeenApi,
   reactToMessageApi,
   sendMessageApi,
+  toggleConversationFlagApi,
 } from '../api/chatApi';
 
-const REACTION_EMOJIS = ['â¤ï¸', 'ðŸ˜‚', 'ðŸ‘', 'ðŸ”¥', 'ðŸ˜®', 'ðŸ˜¢'];
+const CHAT_THEMES = [
+  { key: 'blue', label: 'Royal Blue', color: '#2563EB' },
+  { key: 'sky', label: 'Ocean Sky', color: '#0EA5E9' },
+  { key: 'midnight', label: 'Midnight', color: '#1E293B' },
+  { key: 'violet', label: 'Violet', color: '#7C3AED' },
+  { key: 'rose', label: 'Sunset', color: '#E11D48' },
+];
+
+const DISAPPEAR_OPTIONS = [
+  { key: 'off', label: 'Off' },
+  { key: '24h', label: '24h' },
+  { key: '7d', label: '7d' },
+];
+
+const REACTION_EMOJIS = ['\u2764\uFE0F', '\uD83D\uDE02', '\uD83D\uDC4D', '\uD83D\uDD25', '\uD83D\uDE2E', '\uD83D\uDE22'];
 
 export default function ChatDetailScreen({ route, navigation, user }) {
   const { conversationId, otherUser } = route.params || {};
@@ -42,6 +57,15 @@ export default function ChatDetailScreen({ route, navigation, user }) {
   const [selectedMsg, setSelectedMsg] = useState(null);
   const [sendingImage, setSendingImage] = useState(false);
   const [toast, setToast] = useState(null);
+
+  // Instagram-style chat settings & in-chat search
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [themeColor, setThemeColor] = useState('#2563EB');
+  const [isMuted, setIsMuted] = useState(false);
+  const [isPinned, setIsPinned] = useState(false);
+  const [disappearMode, setDisappearMode] = useState('off');
 
   const listRef = useRef(null);
   const typingTimeoutRef = useRef(null);
@@ -327,6 +351,47 @@ export default function ChatDetailScreen({ route, navigation, user }) {
     showToast('Copied!', 'success');
   };
 
+  const handleToggleSetting = async (action) => {
+    try {
+      await toggleConversationFlagApi(conversationId, action);
+      if (action === 'mute') {
+        setIsMuted((prev) => {
+          showToast(!prev ? 'Notifications muted' : 'Notifications unmuted', 'success');
+          return !prev;
+        });
+      } else if (action === 'pin') {
+        setIsPinned((prev) => {
+          showToast(!prev ? 'Chat pinned' : 'Chat unpinned', 'success');
+          return !prev;
+        });
+      } else if (action === 'archive') {
+        setSettingsOpen(false);
+        showToast('Chat archived', 'info');
+        navigation.goBack();
+      }
+    } catch (err) {
+      showToast(err.message || 'Could not update chat setting.', 'error');
+    }
+  };
+
+  const startCall = (callType) => {
+    setSettingsOpen(false);
+    navigation.navigate('CallScreen', {
+      conversationId,
+      otherUser: { ...otherUser, online: otherOnline },
+      callType,
+      direction: 'outgoing',
+    });
+  };
+
+  const visibleMessages = searchText.trim()
+    ? messages.filter((m) =>
+        String(m.text || '')
+          .toLowerCase()
+          .includes(searchText.trim().toLowerCase())
+      )
+    : messages;
+
   const otherAvatar =
     otherUser?.avatar ||
     `https://ui-avatars.com/api/?name=${encodeURIComponent(
@@ -337,39 +402,99 @@ export default function ChatDetailScreen({ route, navigation, user }) {
     <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top', 'bottom']}>
       <Toast toast={toast} onHide={() => setToast(null)} />
 
-      {/* Header */}
+      {/* Instagram-style Header with Voice Call, Video Call & Info/Settings */}
       <View className="bg-white border-b border-gray-100">
         <View
           style={{ width: '100%', maxWidth: 680, alignSelf: 'center' }}
           className="flex-row items-center justify-between px-3 py-2.5"
         >
-        <View className="flex-row items-center flex-1">
-          <TouchableOpacity onPress={() => navigation.goBack()} className="mr-2 p-1">
-            <Ionicons name="arrow-back" size={23} color="#111827" />
-          </TouchableOpacity>
-          <Avatar uri={otherAvatar} size={38} online={otherOnline} />
-          <View className="ml-2.5 flex-1">
-            <Text numberOfLines={1} className="text-sm font-extrabold text-gray-900">
-              {otherUser?.name || otherUser?.username || 'Chat'}
-            </Text>
-            <Text
-              className={`text-[11px] font-medium ${
-                isOtherTyping
-                  ? 'text-chatpie-primary'
-                  : otherOnline
-                  ? 'text-emerald-600'
-                  : 'text-gray-400'
-              }`}
+          <View className="flex-row items-center flex-1 mr-2">
+            <TouchableOpacity onPress={() => navigation.goBack()} className="mr-1.5 p-1">
+              <Ionicons name="arrow-back" size={23} color="#111827" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() =>
+                navigation.navigate('UserProfile', {
+                  userId: otherUser?.userId || otherUser?.id,
+                })
+              }
+              activeOpacity={0.8}
+              className="flex-row items-center flex-1"
             >
-              {isOtherTyping
-                ? 'typing...'
-                : otherOnline
-                ? 'Active now'
-                : 'Offline'}
-            </Text>
+              <Avatar uri={otherAvatar} size={38} online={otherOnline} />
+              <View className="ml-2.5 flex-1">
+                <Text numberOfLines={1} className="text-sm font-extrabold text-gray-900">
+                  {otherUser?.name || otherUser?.username || 'Chat'}
+                </Text>
+                <Text
+                  className={`text-[11px] font-medium ${
+                    isOtherTyping
+                      ? 'text-chatpie-primary'
+                      : otherOnline
+                      ? 'text-emerald-600'
+                      : 'text-gray-400'
+                  }`}
+                >
+                  {isOtherTyping
+                    ? 'typing...'
+                    : otherOnline
+                    ? 'Active now'
+                    : 'Offline'}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+
+          <View className="flex-row items-center gap-1">
+            <TouchableOpacity
+              onPress={() => startCall('audio')}
+              className="w-9 h-9 rounded-full bg-slate-50 items-center justify-center"
+            >
+              <Ionicons name="call-outline" size={19} color="#0F172A" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => startCall('video')}
+              className="w-9 h-9 rounded-full bg-slate-50 items-center justify-center"
+            >
+              <Ionicons name="videocam-outline" size={20} color="#0F172A" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setSettingsOpen(true)}
+              className="w-9 h-9 rounded-full bg-slate-50 items-center justify-center"
+            >
+              <Ionicons name="information-circle-outline" size={21} color="#0F172A" />
+            </TouchableOpacity>
           </View>
         </View>
-        </View>
+
+        {searchOpen && (
+          <View
+            style={{ width: '100%', maxWidth: 680, alignSelf: 'center' }}
+            className="flex-row items-center px-3 pb-2.5"
+          >
+            <View className="flex-1 flex-row items-center bg-slate-100 rounded-full px-3.5 h-9">
+              <Ionicons name="search" size={15} color="#64748B" />
+              <TextInput
+                className="flex-1 ml-2 text-xs text-gray-900"
+                placeholder="Search in conversation..."
+                placeholderTextColor="#94A3B8"
+                value={searchText}
+                onChangeText={setSearchText}
+                autoFocus
+                style={{ outlineStyle: 'none' }}
+              />
+            </View>
+            <TouchableOpacity
+              onPress={() => {
+                setSearchText('');
+                setSearchOpen(false);
+              }}
+              className="ml-2 px-2 py-1"
+            >
+              <Text className="text-xs font-bold text-chatpie-primary">Done</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
       <KeyboardAvoidingView
@@ -383,7 +508,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         ) : (
           <FlatList
             ref={listRef}
-            data={messages}
+            data={visibleMessages}
             keyExtractor={(item) => item.id}
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
             contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 14, gap: 10 }}
@@ -420,13 +545,18 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                   >
                     <View className="max-w-[78%]">
                       <View
+                        style={
+                          !item.isDeleted && isMe
+                            ? { backgroundColor: themeColor }
+                            : undefined
+                        }
                         className={`rounded-2xl overflow-hidden ${
                           item.mediaUrl ? 'p-1.5' : 'px-4 py-2.5'
                         } ${
                           item.isDeleted
                             ? 'bg-gray-200'
                             : isMe
-                            ? 'bg-chatpie-primary rounded-br-sm'
+                            ? 'rounded-br-sm'
                             : 'bg-white border border-gray-100 rounded-bl-sm'
                         }`}
                       >
@@ -591,12 +721,229 @@ export default function ChatDetailScreen({ route, navigation, user }) {
           </View>
           <TouchableOpacity
             onPress={handleSend}
-            className="ml-2.5 w-10 h-10 rounded-full bg-chatpie-primary items-center justify-center"
+            style={{ backgroundColor: themeColor }}
+            className="ml-2.5 w-10 h-10 rounded-full items-center justify-center"
           >
             <Ionicons name={editingMsg ? 'checkmark' : 'send'} size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+
+      {/* Instagram-style Chat Info & Settings Modal */}
+      <Modal
+        visible={settingsOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSettingsOpen(false)}
+      >
+        <TouchableOpacity
+          className="flex-1 bg-black/40 justify-end"
+          activeOpacity={1}
+          onPress={() => setSettingsOpen(false)}
+        >
+          <View className="bg-white rounded-t-3xl px-5 pt-3 pb-8">
+            <View className="items-center mb-3">
+              <View className="w-10 h-1 rounded-full bg-gray-300" />
+            </View>
+
+            {/* Profile Card */}
+            <View className="items-center pb-4 border-b border-gray-100">
+              <Avatar uri={otherAvatar} size={68} online={otherOnline} />
+              <Text className="text-base font-extrabold text-gray-900 mt-2.5">
+                {otherUser?.name || otherUser?.username || 'Chat User'}
+              </Text>
+              {otherUser?.username ? (
+                <Text className="text-xs text-gray-500">@{otherUser.username}</Text>
+              ) : null}
+
+              {/* Quick Actions Row */}
+              <View className="flex-row items-center justify-center gap-6 mt-4">
+                <TouchableOpacity
+                  onPress={() => {
+                    setSettingsOpen(false);
+                    navigation.navigate('UserProfile', {
+                      userId: otherUser?.userId || otherUser?.id,
+                    });
+                  }}
+                  className="items-center"
+                >
+                  <View className="w-11 h-11 rounded-full bg-slate-100 items-center justify-center">
+                    <Ionicons name="person-outline" size={20} color="#0F172A" />
+                  </View>
+                  <Text className="text-[11px] font-semibold text-gray-700 mt-1">
+                    Profile
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => startCall('audio')}
+                  className="items-center"
+                >
+                  <View className="w-11 h-11 rounded-full bg-blue-50 items-center justify-center">
+                    <Ionicons name="call-outline" size={20} color="#2563EB" />
+                  </View>
+                  <Text className="text-[11px] font-semibold text-gray-700 mt-1">
+                    Audio
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => startCall('video')}
+                  className="items-center"
+                >
+                  <View className="w-11 h-11 rounded-full bg-blue-50 items-center justify-center">
+                    <Ionicons name="videocam-outline" size={20} color="#2563EB" />
+                  </View>
+                  <Text className="text-[11px] font-semibold text-gray-700 mt-1">
+                    Video
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  onPress={() => {
+                    setSettingsOpen(false);
+                    setSearchOpen(true);
+                  }}
+                  className="items-center"
+                >
+                  <View className="w-11 h-11 rounded-full bg-slate-100 items-center justify-center">
+                    <Ionicons name="search" size={19} color="#0F172A" />
+                  </View>
+                  <Text className="text-[11px] font-semibold text-gray-700 mt-1">
+                    Search
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Chat Theme Color Picker */}
+            <View className="py-3.5 border-b border-gray-100">
+              <Text className="text-xs font-extrabold text-gray-900 mb-2.5">
+                Chat Theme
+              </Text>
+              <View className="flex-row items-center justify-between">
+                {CHAT_THEMES.map((t) => {
+                  const selected = themeColor === t.color;
+                  return (
+                    <TouchableOpacity
+                      key={t.key}
+                      onPress={() => {
+                        setThemeColor(t.color);
+                        showToast(`Theme changed to ${t.label}`, 'success');
+                      }}
+                      className="items-center"
+                    >
+                      <View
+                        style={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: 17,
+                          backgroundColor: t.color,
+                          borderWidth: selected ? 3 : 0,
+                          borderColor: '#BFDBFE',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        {selected ? (
+                          <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                        ) : null}
+                      </View>
+                      <Text className="text-[10px] font-medium text-gray-500 mt-1">
+                        {t.label.split(' ')[0]}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Disappearing Messages Selector */}
+            <View className="flex-row items-center justify-between py-3.5 border-b border-gray-100">
+              <View className="flex-row items-center">
+                <Ionicons name="timer-outline" size={20} color="#0F172A" />
+                <Text className="ml-2.5 text-sm font-semibold text-gray-900">
+                  Disappearing messages
+                </Text>
+              </View>
+              <View className="flex-row gap-1.5">
+                {DISAPPEAR_OPTIONS.map((opt) => (
+                  <TouchableOpacity
+                    key={opt.key}
+                    onPress={() => {
+                      setDisappearMode(opt.key);
+                      showToast(
+                        opt.key === 'off'
+                          ? 'Disappearing messages off'
+                          : `Messages disappear after ${opt.label}`,
+                        'info'
+                      );
+                    }}
+                    className={`px-2.5 py-1 rounded-full ${
+                      disappearMode === opt.key
+                        ? 'bg-chatpie-primary'
+                        : 'bg-slate-100'
+                    }`}
+                  >
+                    <Text
+                      className={`text-[11px] font-bold ${
+                        disappearMode === opt.key ? 'text-white' : 'text-gray-600'
+                      }`}
+                    >
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* Pin / Mute / Archive Actions */}
+            <TouchableOpacity
+              onPress={() => handleToggleSetting('pin')}
+              className="flex-row items-center justify-between py-3"
+            >
+              <View className="flex-row items-center">
+                <Ionicons name="pin-outline" size={20} color="#0F172A" />
+                <Text className="ml-2.5 text-sm font-semibold text-gray-900">
+                  Pin conversation
+                </Text>
+              </View>
+              <Text className="text-xs font-bold text-chatpie-primary">
+                {isPinned ? 'Pinned' : 'Off'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => handleToggleSetting('mute')}
+              className="flex-row items-center justify-between py-3"
+            >
+              <View className="flex-row items-center">
+                <Ionicons
+                  name={isMuted ? 'volume-mute-outline' : 'notifications-outline'}
+                  size={20}
+                  color="#0F172A"
+                />
+                <Text className="ml-2.5 text-sm font-semibold text-gray-900">
+                  Mute notifications
+                </Text>
+              </View>
+              <Text className="text-xs font-bold text-chatpie-primary">
+                {isMuted ? 'Muted' : 'On'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => handleToggleSetting('archive')}
+              className="flex-row items-center py-3 mt-1 border-t border-gray-100"
+            >
+              <Ionicons name="archive-outline" size={20} color="#EF4444" />
+              <Text className="ml-2.5 text-sm font-semibold text-red-500">
+                Archive chat
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       {/* Message Actions Modal (React, Reply, Copy, Edit, Unsend) */}
       <Modal

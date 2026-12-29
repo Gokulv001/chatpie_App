@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { getToken, removeToken } from '../api/axiosInstance';
@@ -12,6 +12,7 @@ import {
 import AuthNavigator from './AuthNavigator';
 import MainTabNavigator from './MainTabNavigator';
 import ChatDetailScreen from '../module/chat/inbox/screen/ChatDetailScreen';
+import CallScreen from '../module/chat/call/screen/CallScreen';
 import ShakeAndChatScreen from '../module/chat/shake/screen/ShakeAndChatScreen';
 import NotificationsScreen from '../module/notifications/activity/screen/NotificationsScreen';
 import EditProfileScreen from '../module/profile/user/screen/EditProfileScreen';
@@ -41,6 +42,7 @@ const normalizeUser = (userData = {}) => ({
 export default function AppNavigator() {
   const [user, setUser] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
+  const navRef = useRef(null);
 
   useEffect(() => {
     const restoreSession = async () => {
@@ -62,14 +64,38 @@ export default function AppNavigator() {
     restoreSession();
   }, []);
 
-  // Connect Socket.IO & register FCM push token whenever authenticated
+  // Connect Socket.IO, listen for incoming calls & register FCM push token whenever authenticated
   useEffect(() => {
+    let activeSocket = null;
+    let mounted = true;
+
+    const bindIncomingCall = async () => {
+      activeSocket = await connectSocket();
+      if (!activeSocket || !mounted) return;
+      activeSocket.off('incoming_call');
+      activeSocket.on('incoming_call', (payload) => {
+        if (!payload?.fromUser) return;
+        navRef.current?.navigate('CallScreen', {
+          conversationId: payload.conversationId || '',
+          otherUser: payload.fromUser,
+          callType: payload.callType || 'audio',
+          direction: 'incoming',
+          callId: payload.callId || '',
+        });
+      });
+    };
+
     if (user?.userId) {
-      connectSocket();
+      bindIncomingCall();
       registerForPushNotifications();
     } else {
       disconnectSocket();
     }
+
+    return () => {
+      mounted = false;
+      activeSocket?.off('incoming_call');
+    };
   }, [user?.userId]);
 
   const handleSignIn = (userData = {}) => {
@@ -106,7 +132,7 @@ export default function AppNavigator() {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navRef}>
       {user ? (
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           <Stack.Screen name="MainTabs">
@@ -121,6 +147,11 @@ export default function AppNavigator() {
           <Stack.Screen name="ChatDetail">
             {(props) => <ChatDetailScreen {...props} user={user} />}
           </Stack.Screen>
+          <Stack.Screen
+            name="CallScreen"
+            component={CallScreen}
+            options={{ animation: 'fade' }}
+          />
           <Stack.Screen name="ShakeAndChat" component={ShakeAndChatScreen} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
           <Stack.Screen name="EditProfile">
