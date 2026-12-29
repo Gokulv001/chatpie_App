@@ -229,7 +229,7 @@ export default function SignUpScreen({ navigation, route, onSignUp }) {
               />
             </View>
             <Text className="text-xs font-bold uppercase tracking-wider text-gray-500">
-              Google Sign Up Â· Final Step
+              Google Sign Up {'\u00B7'} Final Step
             </Text>
           </View>
 
