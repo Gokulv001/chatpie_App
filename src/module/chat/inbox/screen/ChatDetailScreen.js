@@ -10,6 +10,7 @@ import {
   Image,
   Modal,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,29 +23,39 @@ import { connectSocket } from '../../../../utils/socketClient';
 import { useAppTheme } from '../../../../utils/theme';
 import { startCallSession } from '../../call/callSession';
 import { downloadPostImage } from '../../../home/feed/utils/downloadPost';
+import ChatInfoModal from '../components/ChatInfoModal';
+import {
+  ForwardModal,
+  MessageInfoModal,
+  PollCreatorModal,
+  ViewOnceViewerModal,
+} from '../components/ChatActionModals';
 import {
   deleteMessageApi,
   editMessageApi,
   fetchMessagesApi,
   markConversationSeenApi,
+  openViewOnceMessageApi,
   reactToMessageApi,
   sendMessageApi,
+  stopLiveLocationApi,
   toggleConversationFlagApi,
+  toggleStarMessageApi,
+  updateConversationSettingsApi,
+  votePollMessageApi,
 } from '../api/chatApi';
 
-const CHAT_THEMES = [
-  { key: 'blue', label: 'Royal Blue', color: '#2563EB' },
-  { key: 'sky', label: 'Ocean Sky', color: '#0EA5E9' },
-  { key: 'midnight', label: 'Midnight', color: '#1E293B' },
-  { key: 'violet', label: 'Violet', color: '#7C3AED' },
-  { key: 'rose', label: 'Sunset', color: '#E11D48' },
-];
+const WALLPAPER_COLORS = {
+  default: null,
+  navy: '#0A1628',
+  plum: '#1B1128',
+  forest: '#0B1F1B',
+};
 
-const DISAPPEAR_OPTIONS = [
-  { key: 'off', label: 'Off' },
-  { key: '24h', label: '24h' },
-  { key: '7d', label: '7d' },
-];
+const QUICK_EMOJIS = ['😀', '😂', '❤️', '🔥', '👍', '🙏', '😎', '🤔', '😭', '😘', '🎉', '✨', '💯', '👏'];
+const QUICK_STICKERS = ['👋', '🥳', '🚀', '💖', '🤝', '🎯', '🌟', '☕'];
+const REACTION_EMOJIS = ['❤️', '😂', '👍', '🔥', '😮', '😢'];
+const SMART_REPLIES = ['Okay 👍', 'Sounds good!', 'On my way', 'Call me?', 'Thanks ❤️'];
 
 const formatLocalTime = (createdAt, fallback = '') => {
   if (!createdAt) return fallback;
@@ -53,11 +64,22 @@ const formatLocalTime = (createdAt, fallback = '') => {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
 
-const REACTION_EMOJIS = ['\u2764\uFE0F', '\uD83D\uDE02', '\uD83D\uDC4D', '\uD83D\uDD25', '\uD83D\uDE2E', '\uD83D\uDE22'];
+const getDateLabel = (createdAt) => {
+  if (!createdAt) return '';
+  const d = new Date(createdAt);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const msgDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((today - msgDay) / 86400000);
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+};
 
 export default function ChatDetailScreen({ route, navigation, user }) {
   const { isDark, colors } = useAppTheme();
-  const { conversationId, otherUser } = route.params || {};
+  const { conversationId, otherUser, isGroup = false } = route.params || {};
   const myUserId = user?.userId || user?.id || '';
 
   const [messages, setMessages] = useState([]);
@@ -71,54 +93,53 @@ export default function ChatDetailScreen({ route, navigation, user }) {
   const [selectedMsg, setSelectedMsg] = useState(null);
   const [sendingImage, setSendingImage] = useState(false);
   const [toast, setToast] = useState(null);
+  const [showScrollBtn, setShowScrollBtn] = useState(false);
 
-  // Instagram-style chat settings & in-chat search
+  // Panels & modals
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
-  const [themeColor, setThemeColor] = useState(colors.primary);
-  const [isMuted, setIsMuted] = useState(false);
-  const [isPinned, setIsPinned] = useState(false);
-  const [disappearMode, setDisappearMode] = useState('off');
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [forwardMsg, setForwardMsg] = useState(null);
+  const [infoMsg, setInfoMsg] = useState(null);
+  const [viewOnceUrl, setViewOnceUrl] = useState('');
   const [previewImageMsg, setPreviewImageMsg] = useState(null);
   const [downloadingImage, setDownloadingImage] = useState(false);
 
-  const handleDownloadChatImage = async () => {
-    if (!previewImageMsg?.mediaUrl || downloadingImage) return;
-    setDownloadingImage(true);
-    try {
-      const result = await downloadPostImage({
-        id: previewImageMsg.id || Date.now(),
-        image: previewImageMsg.mediaUrl,
-      });
-      showToast(`Saved to ${result.path}`, 'success');
-    } catch (err) {
-      showToast(err.message || 'Could not download image.', 'error');
-    } finally {
-      setDownloadingImage(false);
-    }
-  };
+  // Persisted per-chat settings from MongoDB
+  const [themeColor, setThemeColor] = useState(colors.primary);
+  const [wallpaper, setWallpaper] = useState('default');
+  const [fontSize, setFontSize] = useState(14);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isPinned, setIsPinned] = useState(false);
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [disappearMode, setDisappearMode] = useState('off');
 
   const listRef = useRef(null);
   const typingTimeoutRef = useRef(null);
+  const draftTimerRef = useRef(null);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
   };
 
   useEffect(() => {
-    if (isOtherTyping) {
-      const t = setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 120);
-      return () => clearTimeout(t);
-    }
-    return undefined;
-  }, [isOtherTyping]);
-
-  useEffect(() => {
     const loadHistory = async () => {
       try {
         const res = await fetchMessagesApi(conversationId);
         setMessages(res.messages);
+        if (res.settings) {
+          if (res.settings.themeColor) setThemeColor(res.settings.themeColor);
+          if (res.settings.wallpaper) setWallpaper(res.settings.wallpaper);
+          if (res.settings.fontSize) setFontSize(res.settings.fontSize);
+          if (res.settings.disappearMode) setDisappearMode(res.settings.disappearMode);
+          setIsMuted(Boolean(res.settings.isMuted));
+          setIsPinned(Boolean(res.settings.isPinned));
+          setIsBlocked(Boolean(res.settings.isBlocked));
+          if (res.settings.draft) setText(res.settings.draft);
+        }
         await markConversationSeenApi(conversationId);
       } catch (err) {
         showToast(err.message || 'Could not load messages.', 'error');
@@ -126,9 +147,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         setLoading(false);
       }
     };
-    if (conversationId) {
-      loadHistory();
-    }
+    if (conversationId) loadHistory();
   }, [conversationId]);
 
   // Real-time Socket.IO room events
@@ -139,20 +158,15 @@ export default function ChatDetailScreen({ route, navigation, user }) {
     const bindSocket = async () => {
       activeSocket = await connectSocket();
       if (!activeSocket || !mounted) return;
-
       activeSocket.emit('join_conversation', { conversationId });
 
       activeSocket.on('receive_message', (msg) => {
         if (msg.conversationId !== conversationId) return;
         setMessages((prev) => {
           if (prev.some((m) => m.id === msg.id)) return prev;
-          // Swap matching optimistic bubble smoothly with the real server message (zero flicker/stuck Sending)
           if (msg.senderId === myUserId) {
             const tempIdx = prev.findIndex(
-              (m) =>
-                m.isOptimistic &&
-                m.senderId === myUserId &&
-                m.text === msg.text
+              (m) => m.isOptimistic && m.senderId === myUserId && m.text === msg.text
             );
             if (tempIdx >= 0) {
               const next = [...prev];
@@ -163,24 +177,17 @@ export default function ChatDetailScreen({ route, navigation, user }) {
           return [...prev, msg];
         });
         if (msg.senderId !== myUserId) {
-          markConversationSeenApi(conversationId).catch(() => {});
+          markConversationSeenApi(conversationId).catch(() => { });
         }
         setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 80);
       });
 
       activeSocket.on('typing_start', ({ conversationId: cId, userId }) => {
-        if (cId === conversationId && userId !== myUserId) {
-          setIsOtherTyping(true);
-          setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 80);
-        }
+        if (cId === conversationId && userId !== myUserId) setIsOtherTyping(true);
       });
-
       activeSocket.on('typing_stop', ({ conversationId: cId, userId }) => {
-        if (cId === conversationId && userId !== myUserId) {
-          setIsOtherTyping(false);
-        }
+        if (cId === conversationId && userId !== myUserId) setIsOtherTyping(false);
       });
-
       activeSocket.on('message_delivered', ({ conversationId: cId, userId }) => {
         if (cId === conversationId && userId !== myUserId) {
           setMessages((prev) =>
@@ -192,7 +199,6 @@ export default function ChatDetailScreen({ route, navigation, user }) {
           );
         }
       });
-
       activeSocket.on('message_seen', ({ conversationId: cId, userId }) => {
         if (cId === conversationId && userId !== myUserId) {
           setMessages((prev) =>
@@ -200,29 +206,26 @@ export default function ChatDetailScreen({ route, navigation, user }) {
               m.seenBy?.includes(userId)
                 ? m
                 : {
-                    ...m,
-                    deliveredTo: m.deliveredTo?.includes(userId)
-                      ? m.deliveredTo
-                      : [...(m.deliveredTo || []), userId],
-                    seenBy: [...(m.seenBy || []), userId],
-                  }
+                  ...m,
+                  deliveredTo: m.deliveredTo?.includes(userId)
+                    ? m.deliveredTo
+                    : [...(m.deliveredTo || []), userId],
+                  seenBy: [...(m.seenBy || []), userId],
+                }
             )
           );
         }
       });
-
       activeSocket.on('message_reaction', ({ messageId, reactions }) => {
         setMessages((prev) =>
           prev.map((m) => (m.id === messageId ? { ...m, reactions } : m))
         );
       });
-
       activeSocket.on('message_edit', (updated) => {
         setMessages((prev) =>
           prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m))
         );
       });
-
       activeSocket.on('message_delete', ({ messageId }) => {
         setMessages((prev) =>
           prev.map((m) =>
@@ -232,7 +235,6 @@ export default function ChatDetailScreen({ route, navigation, user }) {
           )
         );
       });
-
       activeSocket.on('user_online', ({ userId }) => {
         if (userId === (otherUser?.userId || otherUser?.id)) setOtherOnline(true);
       });
@@ -255,40 +257,13 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         setOtherOnline(false);
         setIsOtherTyping(false);
       });
-      activeSocket.on('connect_error', () => {
-        setIsSelfOffline(true);
-        setOtherOnline(false);
-        setIsOtherTyping(false);
-      });
-
       setIsSelfOffline(!activeSocket.connected);
     };
 
     bindSocket();
-
-    // Instant offline/online detection on Web browser
-    const handleWebOffline = () => {
-      setIsSelfOffline(true);
-      setOtherOnline(false);
-      setIsOtherTyping(false);
-    };
-    const handleWebOnline = () => {
-      setIsSelfOffline(false);
-    };
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      window.addEventListener('offline', handleWebOffline);
-      window.addEventListener('online', handleWebOnline);
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        handleWebOffline();
-      }
-    }
-
     return () => {
       mounted = false;
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        window.removeEventListener('offline', handleWebOffline);
-        window.removeEventListener('online', handleWebOnline);
-      }
+      clearTimeout(draftTimerRef.current);
       if (activeSocket) {
         activeSocket.emit('leave_conversation', { conversationId });
         activeSocket.off('receive_message');
@@ -304,15 +279,19 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         activeSocket.off('online_users');
         activeSocket.off('connect');
         activeSocket.off('disconnect');
-        activeSocket.off('connect_error');
       }
     };
   }, [conversationId, myUserId, otherUser?.id, otherUser?.userId]);
 
   const emitTyping = async (value) => {
     setText(value);
+    clearTimeout(draftTimerRef.current);
+    draftTimerRef.current = setTimeout(() => {
+      updateConversationSettingsApi(conversationId, { draft: value }).catch(() => { });
+    }, 900);
+
     const sock = await connectSocket();
-    if (!sock) return;
+    if (!sock?.connected) return;
     sock.emit('typing_start', { conversationId });
     clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => {
@@ -328,50 +307,12 @@ export default function ChatDetailScreen({ route, navigation, user }) {
       });
       setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 80);
     };
-
     const markFailed = () => {
       setMessages((prev) =>
         prev.map((m) => (m.id === tempId ? { ...m, localStatus: 'failed' } : m))
       );
     };
 
-    // If browser/device explicitly offline -> mark failed immediately so Retry shows right away
-    if (
-      Platform.OS === 'web' &&
-      typeof navigator !== 'undefined' &&
-      navigator.onLine === false
-    ) {
-      setIsSelfOffline(true);
-      setOtherOnline(false);
-      markFailed();
-      return;
-    }
-
-    const sock = await connectSocket();
-    if (sock && sock.connected) {
-      let acked = false;
-      const failTimer = setTimeout(() => {
-        if (!acked) markFailed();
-      }, 6000);
-
-      sock.emit(
-        'send_message',
-        { conversationId, text: cleanText, type: 'text', replyTo: replyPayload },
-        (ack) => {
-          acked = true;
-          clearTimeout(failTimer);
-          if (ack?.success && ack?.message) {
-            setIsSelfOffline(false);
-            replaceWithReal(ack.message);
-          } else {
-            markFailed();
-          }
-        }
-      );
-      return;
-    }
-
-    // Fallback to REST API if Socket.IO is temporarily disconnected
     try {
       const msg = await sendMessageApi(conversationId, {
         text: cleanText,
@@ -389,24 +330,13 @@ export default function ChatDetailScreen({ route, navigation, user }) {
     }
   };
 
-  const handleRetryMessage = (failedMsg) => {
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.id === failedMsg.id ? { ...m, localStatus: 'sending' } : m
-      )
-    );
-    deliverMessage(failedMsg.id, failedMsg.text, failedMsg.replyTo || null);
-  };
-
-  const handleSend = async () => {
-    const clean = text.trim();
+  const handleSend = async (overrideText) => {
+    const clean = (typeof overrideText === 'string' ? overrideText : text).trim();
     if (!clean) return;
-
     setText('');
-    const sock = await connectSocket();
-    if (sock?.connected) {
-      sock.emit('typing_stop', { conversationId });
-    }
+    setEmojiOpen(false);
+    setAttachOpen(false);
+    clearTimeout(draftTimerRef.current);
 
     if (editingMsg) {
       try {
@@ -424,22 +354,11 @@ export default function ChatDetailScreen({ route, navigation, user }) {
     }
 
     const replyPayload = replyTo
-      ? {
-          messageId: replyTo.id,
-          senderId: replyTo.senderId,
-          text: replyTo.text,
-        }
+      ? { messageId: replyTo.id, senderId: replyTo.senderId, text: replyTo.text }
       : null;
-
     setReplyTo(null);
 
-    // Optimistic message bubble appears IMMEDIATELY in chat (even while offline!)
     const tempId = `TEMP_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const nowTime = new Date().toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
     setMessages((prev) => [
       ...prev,
       {
@@ -451,50 +370,50 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         replyTo: replyPayload,
         deliveredTo: [myUserId],
         seenBy: [myUserId],
-        time: nowTime,
         createdAt: new Date().toISOString(),
-        localStatus: 'sending',
         isOptimistic: true,
       },
     ]);
     setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 50);
-
     await deliverMessage(tempId, clean, replyPayload);
   };
 
-  const handlePickImage = async () => {
+  const handlePickMedia = async ({ camera = false, isViewOnce = false } = {}) => {
+    setAttachOpen(false);
     setSendingImage(true);
     try {
       if (Platform.OS !== 'web') {
-        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        const perm = camera
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!perm.granted) {
-          showToast('Photo permission required.', 'error');
+          showToast('Permission required.', 'error');
           return;
         }
       }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
+      const fn = camera
+        ? ImagePicker.launchCameraAsync
+        : ImagePicker.launchImageLibraryAsync;
+      const result = await fn({
         mediaTypes: ['images'],
         quality: 0.55,
         base64: true,
       });
       if (result.canceled || !result.assets?.length) return;
-
       const asset = result.assets[0];
       const dataUri = asset.base64
         ? `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`
         : asset.uri;
-
       if (!dataUri) return;
+
       const msg = await sendMessageApi(conversationId, {
         type: 'image',
         mediaUrl: dataUri,
+        isViewOnce,
         text: '',
       });
       if (msg) {
-        setMessages((prev) =>
-          prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
-        );
+        setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
       }
       setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 80);
     } catch (err) {
@@ -504,65 +423,122 @@ export default function ChatDetailScreen({ route, navigation, user }) {
     }
   };
 
-  const handleReact = async (emoji) => {
-    if (!selectedMsg) return;
-    const targetId = selectedMsg.id;
-    setSelectedMsg(null);
+  const handleCreatePoll = async (poll) => {
     try {
-      const reactions = await reactToMessageApi(targetId, emoji);
-      setMessages((prev) =>
-        prev.map((m) => (m.id === targetId ? { ...m, reactions } : m))
-      );
-    } catch (err) {
-      showToast(err.message || 'Could not react.', 'error');
+      const msg = await sendMessageApi(conversationId, { type: 'poll', poll });
+      if (msg) {
+        setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+      }
+    } catch {
+      showToast('Could not create poll.', 'error');
     }
   };
 
-  const handleDelete = async (msg) => {
-    setSelectedMsg(null);
+  const handleShareLocation = async () => {
+    setAttachOpen(false);
     try {
-      await deleteMessageApi(msg.id);
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msg.id
-            ? { ...m, isDeleted: true, text: 'This message was unsent', mediaUrl: '' }
-            : m
-        )
-      );
-      showToast('Message unsent.', 'info');
-    } catch (err) {
-      showToast(err.message || 'Could not unsend message.', 'error');
+      const msg = await sendMessageApi(conversationId, {
+        type: 'location',
+        location: { label: 'Live Location Shared', isLive: true, latitude: 11.341, longitude: 77.7172 },
+      });
+      if (msg) {
+        setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+        showToast('Live location shared!', 'success');
+      }
+    } catch {
+      showToast('Could not share location.', 'error');
     }
   };
 
-  const handleCopy = (msg) => {
-    setSelectedMsg(null);
-    if (Platform.OS === 'web' && navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(msg.text || '').catch(() => {});
+  const handleVotePoll = async (msgId, optionIndex) => {
+    try {
+      const updatedPoll = await votePollMessageApi(msgId, optionIndex);
+      if (updatedPoll) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === msgId ? { ...m, poll: updatedPoll } : m))
+        );
+      }
+    } catch {
+      showToast('Could not register vote.', 'error');
     }
-    showToast('Copied!', 'success');
   };
 
-  const handleToggleSetting = async (action) => {
+  const handleOpenViewOnce = async (msg) => {
     try {
-      await toggleConversationFlagApi(conversationId, action);
-      if (action === 'mute') {
-        setIsMuted((prev) => {
-          showToast(!prev ? 'Notifications muted' : 'Notifications unmuted', 'success');
-          return !prev;
-        });
-      } else if (action === 'pin') {
-        setIsPinned((prev) => {
-          showToast(!prev ? 'Chat pinned' : 'Chat unpinned', 'success');
-          return !prev;
-        });
-      } else if (action === 'archive') {
-        setSettingsOpen(false);
-        showToast('Chat archived', 'info');
-        navigation.goBack();
+      const url = await openViewOnceMessageApi(msg.id);
+      if (url) {
+        setViewOnceUrl(url);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msg.id ? { ...m, mediaUrl: '', viewedBy: [...(m.viewedBy || []), myUserId] } : m
+          )
+        );
       }
     } catch (err) {
-      showToast(err.message || 'Could not update chat setting.', 'error');
+      showToast(err.response?.data?.message || 'Already viewed.', 'info');
+    }
+  };
+
+  const handleReact = async (emoji) => {
+    if (!selectedMsg) return;
+    const id = selectedMsg.id;
+    setSelectedMsg(null);
+    try {
+      const reactions = await reactToMessageApi(id, emoji);
+      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, reactions } : m)));
+    } catch {
+      showToast('Could not react.', 'error');
+    }
+  };
+
+  const handleStar = async (msg) => {
+    setSelectedMsg(null);
+    try {
+      const res = await toggleStarMessageApi(msg.id);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msg.id ? { ...m, isStarred: res.isStarred } : m))
+      );
+      showToast(res.isStarred ? 'Message starred ⭐' : 'Star removed', 'success');
+    } catch {
+      showToast('Could not update star.', 'error');
+    }
+  };
+
+  const handleDelete = async (msg, scope = 'everyone') => {
+    setSelectedMsg(null);
+    try {
+      await deleteMessageApi(msg.id, scope);
+      if (scope === 'me') {
+        setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+        showToast('Deleted for you.', 'info');
+      } else {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msg.id
+              ? { ...m, isDeleted: true, text: 'This message was unsent', mediaUrl: '' }
+              : m
+          )
+        );
+        showToast('Message unsent.', 'info');
+      }
+    } catch {
+      showToast('Could not delete message.', 'error');
+    }
+  };
+
+  const handleDownloadChatImage = async () => {
+    if (!previewImageMsg?.mediaUrl || downloadingImage) return;
+    setDownloadingImage(true);
+    try {
+      const result = await downloadPostImage({
+        id: previewImageMsg.id || Date.now(),
+        image: previewImageMsg.mediaUrl,
+      });
+      showToast(`Saved to ${result.path}`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not download image.', 'error');
+    } finally {
+      setDownloadingImage(false);
     }
   };
 
@@ -578,14 +554,12 @@ export default function ChatDetailScreen({ route, navigation, user }) {
 
   const visibleMessages = searchText.trim()
     ? messages.filter((m) =>
-        String(m.text || '')
-          .toLowerCase()
-          .includes(searchText.trim().toLowerCase())
-      )
+      String(m.text || '').toLowerCase().includes(searchText.trim().toLowerCase())
+    )
     : messages;
-
   const reversedMessages = [...visibleMessages].reverse();
 
+  const chatBg = WALLPAPER_COLORS[wallpaper] || colors.bg;
   const otherAvatar =
     otherUser?.avatar ||
     `https://ui-avatars.com/api/?name=${encodeURIComponent(
@@ -593,29 +567,24 @@ export default function ChatDetailScreen({ route, navigation, user }) {
     )}&background=2563EB&color=fff`;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: chatBg }} edges={['top', 'bottom']}>
       <Toast toast={toast} onHide={() => setToast(null)} />
 
-      {/* Instagram-style Header with Voice Call, Video Call & Info/Settings */}
+      {/* Header */}
       <View style={{ backgroundColor: colors.headerBg, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-        <View
-          style={{ width: '100%', maxWidth: 680, alignSelf: 'center' }}
-          className="flex-row items-center justify-between px-3 py-2.5"
-        >
+        <View style={{ width: '100%', maxWidth: 680, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10 }}>
           <View className="flex-row items-center flex-1 mr-2">
             <TouchableOpacity onPress={() => navigation.goBack()} className="mr-1.5 p-1">
               <Ionicons name="arrow-back" size={23} color={colors.text} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() =>
-                navigation.navigate('UserProfile', {
-                  userId: otherUser?.userId || otherUser?.id,
-                })
+                !isGroup && navigation.navigate('UserProfile', { userId: otherUser?.userId || otherUser?.id })
               }
               activeOpacity={0.8}
               className="flex-row items-center flex-1"
             >
-              <Avatar uri={otherAvatar} size={38} online={!isSelfOffline && otherOnline} />
+              <Avatar uri={otherAvatar} size={38} online={!isGroup && !isSelfOffline && otherOnline} />
               <View className="ml-2.5 flex-1">
                 <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>
                   {otherUser?.name || otherUser?.username || 'Chat'}
@@ -627,80 +596,60 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                     color: isSelfOffline
                       ? colors.textMuted
                       : isOtherTyping
-                      ? colors.primary
-                      : otherOnline
-                      ? '#10B981'
-                      : colors.textMuted,
+                        ? colors.primary
+                        : otherOnline
+                          ? '#10B981'
+                          : colors.textMuted,
                   }}
                 >
-                  {isSelfOffline
+                  {isGroup
+                    ? otherUser?.username || 'Group'
+                    : isSelfOffline
                     ? 'Offline'
                     : isOtherTyping
                     ? 'typing...'
                     : otherOnline
-                    ? 'Active now'
+                    ? 'Online'
                     : 'Offline'}
                 </Text>
               </View>
             </TouchableOpacity>
           </View>
 
-          <View className="flex-row items-center gap-1">
-            <TouchableOpacity
-              onPress={() => startCall('audio')}
-              style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Ionicons name="call-outline" size={19} color={colors.text} />
+          <View className="flex-row items-center gap-3 pr-1">
+            <TouchableOpacity onPress={() => startCall('audio')} style={{ padding: 6 }}>
+              <Ionicons name="call-outline" size={21} color={colors.text} />
             </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => startCall('video')}
-              style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Ionicons name="videocam-outline" size={20} color={colors.text} />
+            <TouchableOpacity onPress={() => startCall('video')} style={{ padding: 6 }}>
+              <Ionicons name="videocam-outline" size={23} color={colors.text} />
             </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => setSettingsOpen(true)}
-              style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Ionicons name="information-circle-outline" size={21} color={colors.text} />
+            <TouchableOpacity onPress={() => setSettingsOpen(true)} style={{ padding: 6 }}>
+              <Ionicons name="ellipsis-vertical" size={21} color={colors.text} />
             </TouchableOpacity>
           </View>
         </View>
 
-        {searchOpen && (
-          <View
-            style={{ width: '100%', maxWidth: 680, alignSelf: 'center' }}
-            className="flex-row items-center px-3 pb-2.5"
-          >
-            <View className="flex-1 flex-row items-center bg-slate-100 dark:bg-[#1E293B] rounded-full px-3.5 h-9">
-              <Ionicons name="search" size={15} color="#64748B" />
+        {searchOpen ? (
+          <View style={{ width: '100%', maxWidth: 680, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 10 }}>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.inputBg, borderRadius: 999, paddingHorizontal: 14, height: 36 }}>
+              <Ionicons name="search" size={15} color={colors.textMuted} />
               <TextInput
-                className="flex-1 ml-2 text-xs text-gray-900 dark:text-slate-50"
+                style={{ flex: 1, marginLeft: 8, fontSize: 13, color: colors.text, outlineStyle: 'none' }}
                 placeholder="Search in conversation..."
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={colors.textMuted}
                 value={searchText}
                 onChangeText={setSearchText}
                 autoFocus
-                style={{ outlineStyle: 'none' }}
               />
             </View>
-            <TouchableOpacity
-              onPress={() => {
-                setSearchText('');
-                setSearchOpen(false);
-              }}
-              className="ml-2 px-2 py-1"
-            >
-              <Text className="text-xs font-bold text-chatpie-primary">Done</Text>
+            <TouchableOpacity onPress={() => { setSearchText(''); setSearchOpen(false); }} style={{ marginLeft: 8, paddingHorizontal: 8 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primary }}>Done</Text>
             </TouchableOpacity>
           </View>
-        )}
+        ) : null}
       </View>
 
-      <KeyboardAvoidingView
-        style={{ flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center' }}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
+      <KeyboardAvoidingView style={{ flex: 1, width: '100%', maxWidth: 680, alignSelf: 'center' }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         {loading ? (
           <ChatMessagesSkeleton />
         ) : (
@@ -709,24 +658,19 @@ export default function ChatDetailScreen({ route, navigation, user }) {
             data={reversedMessages}
             inverted
             keyExtractor={(item) => item.id}
-            contentContainerStyle={{
-              paddingHorizontal: 14,
-              paddingTop: 28,
-              paddingBottom: 14,
-              gap: 10,
-            }}
+            onScroll={(e) => setShowScrollBtn(e.nativeEvent.contentOffset.y > 260)}
+            scrollEventThrottle={120}
+            contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 28, paddingBottom: 14, gap: 10 }}
             ListHeaderComponent={
-              isOtherTyping ? (
-                <TypingBubble avatarUri={otherAvatar} color={themeColor} />
-              ) : null
+              isOtherTyping ? <TypingBubble avatarUri={otherAvatar} color={themeColor} /> : null
             }
             ListEmptyComponent={
-              <View style={{ transform: [{ scaleY: -1 }] }} className="items-center py-20">
+              <View style={{ transform: [{ scaleY: -1 }], alignItems: 'center', paddingVertical: 80 }}>
                 <Avatar uri={otherAvatar} size={64} />
-                <Text className="text-sm font-bold text-gray-800 dark:text-slate-100 mt-3">
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text, marginTop: 12 }}>
                   {otherUser?.name || otherUser?.username}
                 </Text>
-                <Text className="text-xs text-gray-400 mt-1">
+                <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 4 }}>
                   Send a message to start chatting in real time.
                 </Text>
               </View>
@@ -735,260 +679,279 @@ export default function ChatDetailScreen({ route, navigation, user }) {
               const isMe = item.senderId === myUserId;
               const isLastMessage = index === 0;
               const isLastMyMessage =
-                isMe &&
-                reversedMessages
-                  .slice(0, index)
-                  .every((m) => m.senderId !== myUserId);
-              const isSeen =
-                isMe &&
-                Array.isArray(item.seenBy) &&
-                item.seenBy.some((id) => id !== myUserId);
+                isMe && reversedMessages.slice(0, index).every((m) => m.senderId !== myUserId);
+              const isSeen = isMe && Array.isArray(item.seenBy) && item.seenBy.some((id) => id !== myUserId);
               const isDelivered =
-                isSeen ||
-                (isMe &&
-                  Array.isArray(item.deliveredTo) &&
-                  item.deliveredTo.some((id) => id !== myUserId));
+                isSeen || (isMe && Array.isArray(item.deliveredTo) && item.deliveredTo.some((id) => id !== myUserId));
 
-              // Instagram / WhatsApp-style centered Call Log Pill (started / ended / missed)
-              if (item.type === 'call') {
-                const lower = String(item.text || '').toLowerCase();
-                const isVideoLog = lower.includes('video');
-                const isMissed = lower.includes('missed');
-                return (
-                  <View className="items-center my-1.5">
-                    <View
-                      style={{
-                        backgroundColor: isMissed
-                          ? isDark
-                            ? 'rgba(239,68,68,0.16)'
-                            : '#FEF2F2'
-                          : colors.card,
-                        borderColor: isMissed
-                          ? isDark
-                            ? 'rgba(239,68,68,0.4)'
-                            : '#FECACA'
-                          : colors.border,
-                      }}
-                      className="flex-row items-center px-3.5 py-1.5 rounded-full border"
-                    >
-                      <Ionicons
-                        name={isVideoLog ? 'videocam' : 'call'}
-                        size={13}
-                        color={isMissed ? '#EF4444' : colors.primary}
-                      />
-                      <Text
-                        style={{
-                          color: isMissed ? '#EF4444' : colors.text,
-                        }}
-                        className="text-xs font-bold ml-1.5"
-                      >
-                        {item.text}
-                      </Text>
-                      <Text
-                        style={{ color: colors.textMuted }}
-                        className="text-[10px] ml-2"
-                      >
-                        {formatLocalTime(item.createdAt, item.time)}
-                      </Text>
-                    </View>
-                  </View>
-                );
-              }
+              // Date separator (shown visually above oldest message of each day in inverted list)
+              const currentDay = getDateLabel(item.createdAt);
+              const olderMsg = reversedMessages[index + 1];
+              const showDatePill = currentDay && (!olderMsg || getDateLabel(olderMsg.createdAt) !== currentDay);
 
               return (
                 <View>
-                  <TouchableOpacity
-                    activeOpacity={0.88}
-                    onLongPress={() => !item.isDeleted && setSelectedMsg(item)}
-                    className={`flex-row ${isMe ? 'justify-end' : 'justify-start'}`}
-                  >
-                    <View className="max-w-[78%]">
-                      <View
-                        style={
-                          item.isDeleted
-                            ? {
-                                backgroundColor: colors.cardAlt,
-                                borderWidth: 1,
-                                borderColor: colors.border,
-                              }
-                            : isMe
-                            ? { backgroundColor: themeColor }
-                            : {
-                                backgroundColor: colors.card,
-                                borderWidth: 1,
-                                borderColor: colors.border,
-                              }
-                        }
-                        className={`rounded-2xl overflow-hidden ${
-                          item.mediaUrl ? 'p-1.5' : 'px-4 py-2.5'
-                        } ${
-                          item.isDeleted
-                            ? ''
-                            : isMe
-                            ? 'rounded-br-sm'
-                            : 'rounded-bl-sm'
-                        }`}
-                      >
-                        {item.replyTo ? (
-                          <View
-                            style={{
-                              backgroundColor: isMe
-                                ? 'rgba(0,0,0,0.16)'
-                                : colors.cardAlt,
-                            }}
-                            className="rounded-lg px-2.5 py-1.5 mb-1.5"
-                          >
-                            <Text
-                              numberOfLines={1}
-                              style={{
-                                color: isMe
-                                  ? 'rgba(255,255,255,0.9)'
-                                  : colors.textSecondary,
-                              }}
-                              className="text-[11px]"
-                            >
-                              {item.replyTo.text}
-                            </Text>
-                          </View>
-                        ) : null}
+                  {showDatePill ? (
+                    <View className="items-center my-2">
+                      <View style={{ backgroundColor: colors.cardAlt, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: colors.border }}>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: colors.textMuted }}>
+                          {currentDay}
+                        </Text>
+                      </View>
+                    </View>
+                  ) : null}
 
-                        {item.mediaUrl ? (
+                  {item.type === 'call' ? (
+                    <View className="items-center my-1">
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          paddingHorizontal: 14,
+                          paddingVertical: 6,
+                          borderRadius: 999,
+                          borderWidth: 1,
+                          backgroundColor: String(item.text || '').toLowerCase().includes('missed')
+                            ? isDark ? 'rgba(239,68,68,0.16)' : '#FEF2F2'
+                            : colors.card,
+                          borderColor: String(item.text || '').toLowerCase().includes('missed')
+                            ? isDark ? 'rgba(239,68,68,0.4)' : '#FECACA'
+                            : colors.border,
+                        }}
+                      >
+                        <Ionicons
+                          name={String(item.text || '').toLowerCase().includes('video') ? 'videocam' : 'call'}
+                          size={13}
+                          color={String(item.text || '').toLowerCase().includes('missed') ? '#EF4444' : colors.primary}
+                        />
+                        <Text style={{ fontSize: 12, fontWeight: '700', marginLeft: 6, color: String(item.text || '').toLowerCase().includes('missed') ? '#EF4444' : colors.text }}>
+                          {item.text}
+                        </Text>
+                        <Text style={{ fontSize: 10, color: colors.textMuted, marginLeft: 8 }}>
+                          {formatLocalTime(item.createdAt, item.time)}
+                        </Text>
+                      </View>
+                    </View>
+                  ) : (
+                    <View>
+                      <TouchableOpacity
+                        activeOpacity={0.88}
+                        onLongPress={() => !item.isDeleted && setSelectedMsg(item)}
+                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: isMe ? 'flex-end' : 'flex-start', gap: 8 }}
+                      >
+                        {/* Floating Forward Button next to incoming/outgoing image bubbles */}
+                        {isMe && item.mediaUrl && !item.isViewOnce && !item.isDeleted ? (
                           <TouchableOpacity
-                            activeOpacity={0.9}
-                            onPress={() => setPreviewImageMsg(item)}
-                            onLongPress={() => !item.isDeleted && setSelectedMsg(item)}
+                            onPress={() => setForwardMsg(item)}
+                            style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border }}
                           >
-                            <Image
-                              source={{ uri: item.mediaUrl }}
-                              style={{ width: 220, height: 220, borderRadius: 14 }}
-                              resizeMode="cover"
-                            />
+                            <Ionicons name="arrow-redo" size={15} color={colors.text} />
                           </TouchableOpacity>
                         ) : null}
 
-                        {item.text ? (
-                          <Text
+                        <View style={{ maxWidth: '78%' }}>
+                          <View
                             style={{
-                              color: item.isDeleted
-                                ? colors.textMuted
+                              borderRadius: 18,
+                              overflow: 'hidden',
+                              paddingHorizontal: item.mediaUrl && !item.isViewOnce ? 4 : 14,
+                              paddingVertical: item.mediaUrl && !item.isViewOnce ? 4 : 9,
+                              backgroundColor: item.isDeleted
+                                ? colors.cardAlt
                                 : isMe
-                                ? '#FFFFFF'
-                                : colors.text,
+                                  ? themeColor
+                                  : colors.card,
+                              borderWidth: isMe && !item.isDeleted ? 0 : 1,
+                              borderColor: item.mediaUrl && !item.isViewOnce ? colors.primary + '55' : colors.border,
+                              borderBottomRightRadius: isMe ? 4 : 18,
+                              borderBottomLeftRadius: isMe ? 18 : 4,
                             }}
-                            className={`text-sm leading-5 ${
-                              item.isDeleted ? 'italic' : ''
-                            } ${item.mediaUrl ? 'px-2 pt-1.5' : ''}`}
                           >
-                            {item.text}
-                          </Text>
-                        ) : null}
+                            {item.forwardedFrom ? (
+                              <Text style={{ fontSize: 10, fontStyle: 'italic', color: isMe ? 'rgba(255,255,255,0.75)' : colors.textMuted, marginBottom: 3 }}>
+                                Forwarded
+                              </Text>
+                            ) : null}
 
-                        <View className={`flex-row items-center justify-end mt-1 gap-1 ${item.mediaUrl ? 'px-2 pb-1' : ''}`}>
-                          {item.isEdited && !item.isDeleted ? (
-                            <Text
+                            {item.replyTo ? (
+                              <View
+                                style={{
+                                  backgroundColor: isMe ? 'rgba(0,0,0,0.22)' : colors.cardAlt,
+                                  borderLeftWidth: 3,
+                                  borderLeftColor: isMe ? '#93C5FD' : colors.primary,
+                                  borderRadius: 10,
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 6,
+                                  marginBottom: 6,
+                                }}
+                              >
+                                <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '600', color: isMe ? 'rgba(255,255,255,0.92)' : colors.textSecondary }}>
+                                  {item.replyTo.text}
+                                </Text>
+                              </View>
+                            ) : null}
+
+                            {/* View-Once Photo */}
+                            {item.isViewOnce && !item.isDeleted ? (
+                              <TouchableOpacity
+                                onPress={() => handleOpenViewOnce(item)}
+                                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}
+                              >
+                                <Ionicons name="eye-off-outline" size={18} color={isMe ? '#FFFFFF' : colors.primary} />
+                                <Text style={{ fontSize: 13, fontWeight: '700', color: isMe ? '#FFFFFF' : colors.text }}>
+                                  {item.senderId !== myUserId && (item.viewedBy || []).includes(myUserId)
+                                    ? 'Opened'
+                                    : 'View-once photo'}
+                                </Text>
+                              </TouchableOpacity>
+                            ) : item.mediaUrl ? (
+                              <TouchableOpacity activeOpacity={0.9} onPress={() => setPreviewImageMsg(item)} onLongPress={() => setSelectedMsg(item)} style={{ position: 'relative' }}>
+                                <Image source={{ uri: item.mediaUrl }} style={{ width: 230, height: 185, borderRadius: 14 }} resizeMode="cover" />
+                                {/* Floating download icon button on image bubble */}
+                                <TouchableOpacity
+                                  onPress={() =>
+                                    downloadPostImage({ id: item.id || Date.now(), image: item.mediaUrl })
+                                      .then((r) => showToast(`Saved to ${r.path}`, 'success'))
+                                      .catch((e) => showToast(e.message || 'Download failed', 'error'))
+                                  }
+                                  style={{ position: 'absolute', top: 8, right: 8, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(15,23,42,0.68)', alignItems: 'center', justifyContent: 'center' }}
+                                >
+                                  <Ionicons name="download-outline" size={16} color="#FFFFFF" />
+                                </TouchableOpacity>
+                              </TouchableOpacity>
+                            ) : null}
+
+                            {/* Interactive Poll */}
+                            {item.type === 'poll' && item.poll ? (
+                              <View style={{ minWidth: 210, gap: 6 }}>
+                                <Text style={{ fontSize: fontSize, fontWeight: '800', color: isMe ? '#FFFFFF' : colors.text, marginBottom: 2 }}>
+                                  📊 {item.poll.question}
+                                </Text>
+                                {(() => {
+                                  const total = item.poll.options.reduce((s, o) => s + (o.votes || []).length, 0);
+                                  return item.poll.options.map((opt, idx) => {
+                                    const count = (opt.votes || []).length;
+                                    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+                                    const voted = (opt.votes || []).includes(myUserId);
+                                    return (
+                                      <TouchableOpacity
+                                        key={idx}
+                                        onPress={() => handleVotePoll(item.id, idx)}
+                                        style={{
+                                          borderRadius: 10,
+                                          overflow: 'hidden',
+                                          backgroundColor: isMe ? 'rgba(255,255,255,0.16)' : colors.cardAlt,
+                                          borderWidth: voted ? 1.5 : 0,
+                                          borderColor: isMe ? '#FFFFFF' : colors.primary,
+                                          paddingHorizontal: 10,
+                                          paddingVertical: 7,
+                                        }}
+                                      >
+                                        <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`, backgroundColor: isMe ? 'rgba(255,255,255,0.22)' : colors.primary + '30' }} />
+                                        <View className="flex-row items-center justify-between">
+                                          <Text style={{ fontSize: 12, fontWeight: '700', color: isMe ? '#FFFFFF' : colors.text }}>{opt.text}</Text>
+                                          <Text style={{ fontSize: 10, fontWeight: '700', color: isMe ? 'rgba(255,255,255,0.85)' : colors.textMuted }}>{count} ({pct}%)</Text>
+                                        </View>
+                                      </TouchableOpacity>
+                                    );
+                                  });
+                                })()}
+                              </View>
+                            ) : null}
+
+                            {/* Location Message */}
+                            {item.type === 'location' && item.location ? (
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 2 }}>
+                                <Ionicons name="location" size={20} color={isMe ? '#FFFFFF' : '#10B981'} />
+                                <View>
+                                  <Text style={{ fontSize: 13, fontWeight: '700', color: isMe ? '#FFFFFF' : colors.text }}>{item.location.label}</Text>
+                                  <Text style={{ fontSize: 10, color: isMe ? 'rgba(255,255,255,0.8)' : colors.textMuted }}>
+                                    {item.location.isLive ? 'Sharing live' : 'Stopped'}
+                                  </Text>
+                                </View>
+                                {isMe && item.location.isLive ? (
+                                  <TouchableOpacity
+                                    onPress={() => stopLiveLocationApi(item.id).catch(() => { })}
+                                    style={{ marginLeft: 6, backgroundColor: 'rgba(239,68,68,0.85)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 }}
+                                  >
+                                    <Text className="text-white text-[10px] font-bold">Stop</Text>
+                                  </TouchableOpacity>
+                                ) : null}
+                              </View>
+                            ) : null}
+
+                            {/* Link Preview Card */}
+                            {item.linkPreview?.url && !item.isDeleted ? (
+                              <View style={{ backgroundColor: isMe ? 'rgba(0,0,0,0.16)' : colors.cardAlt, borderRadius: 10, padding: 8, marginBottom: 4 }}>
+                                <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: isMe ? '#FFFFFF' : colors.primary }}>{item.linkPreview.domain}</Text>
+                                <Text numberOfLines={1} style={{ fontSize: 10, color: isMe ? 'rgba(255,255,255,0.8)' : colors.textMuted }}>{item.linkPreview.url}</Text>
+                              </View>
+                            ) : null}
+
+                            {item.text ? (
+                              <Text
+                                style={{
+                                  fontSize: item.type === 'sticker' ? 38 : fontSize,
+                                  lineHeight: item.type === 'sticker' ? 44 : fontSize + 6,
+                                  color: item.isDeleted ? colors.textMuted : isMe ? '#FFFFFF' : colors.text,
+                                  fontStyle: item.isDeleted ? 'italic' : 'normal',
+                                }}
+                              >
+                                {item.text}
+                              </Text>
+                            ) : null}
+
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 4, gap: 4 }}>
+                              {item.isStarred ? <Ionicons name="star" size={10} color={isMe ? '#FDE68A' : '#F59E0B'} /> : null}
+                              {item.isEdited && !item.isDeleted ? (
+                                <Text style={{ fontSize: 9, color: isMe ? 'rgba(255,255,255,0.7)' : colors.textMuted }}>edited</Text>
+                              ) : null}
+                              <Text style={{ fontSize: 10, color: isMe ? 'rgba(255,255,255,0.75)' : colors.textMuted }}>
+                                {formatLocalTime(item.createdAt, item.time)}
+                              </Text>
+                              {isMe && !item.isDeleted ? (
+                                <Ionicons
+                                  name={item.localStatus === 'failed' ? 'alert-circle' : isDelivered ? 'checkmark-done' : 'checkmark'}
+                                  size={13}
+                                  color={item.localStatus === 'failed' ? '#FCA5A5' : isSeen ? '#BAE6FD' : 'rgba(255,255,255,0.75)'}
+                                />
+                              ) : null}
+                            </View>
+                          </View>
+
+                          {item.reactions?.length > 0 ? (
+                            <View
                               style={{
-                                color: isMe
-                                  ? 'rgba(255,255,255,0.72)'
-                                  : colors.textMuted,
+                                backgroundColor: colors.card,
+                                borderColor: colors.border,
+                                borderWidth: 1,
+                                borderRadius: 999,
+                                paddingHorizontal: 8,
+                                paddingVertical: 2,
+                                marginTop: -8,
+                                alignSelf: isMe ? 'flex-end' : 'flex-start',
+                                flexDirection: 'row',
                               }}
-                              className="text-[9px]"
                             >
-                              edited
-                            </Text>
+                              <Text style={{ fontSize: 12 }}>{item.reactions.map((r) => r.emoji).join(' ')}</Text>
+                            </View>
                           ) : null}
-                          <Text
-                            style={{
-                              color: item.isDeleted
-                                ? colors.textMuted
-                                : isMe
-                                ? 'rgba(255,255,255,0.78)'
-                                : colors.textMuted,
-                            }}
-                            className="text-[10px]"
-                          >
-                            {formatLocalTime(item.createdAt, item.time)}
-                          </Text>
-                          {isMe && !item.isDeleted && (
-                            <Ionicons
-                              name={
-                                item.localStatus === 'failed'
-                                  ? 'alert-circle'
-                                  : isDelivered
-                                  ? 'checkmark-done'
-                                  : 'checkmark'
-                              }
-                              size={13}
-                              color={
-                                item.localStatus === 'failed'
-                                  ? '#FCA5A5'
-                                  : isSeen
-                                  ? '#BAE6FD'
-                                  : 'rgba(255,255,255,0.75)'
-                              }
-                            />
-                          )}
                         </View>
-                      </View>
+                      </TouchableOpacity>
 
-                      {/* Reactions pill */}
-                      {item.reactions?.length > 0 && (
-                        <View
-                          style={{
-                            backgroundColor: colors.card,
-                            borderColor: colors.border,
-                          }}
-                          className={`flex-row border rounded-full px-2 py-0.5 -mt-2 self-${
-                            isMe ? 'end' : 'start'
-                          }`}
-                        >
-                          <Text className="text-xs">
-                            {item.reactions.map((r) => r.emoji).join(' ')}
-                          </Text>
+                      {isLastMyMessage && !item.isDeleted && item.localStatus !== 'failed' ? (
+                        <View className="flex-row items-center justify-end mt-1 pr-0.5 gap-1">
+                          {isSeen ? (
+                            <>
+                              <Image source={{ uri: otherAvatar }} style={{ width: 14, height: 14, borderRadius: 7 }} />
+                              <Text style={{ fontSize: 11, fontWeight: '600', color: '#38BDF8' }}>Seen</Text>
+                            </>
+                          ) : isDelivered ? (
+                            <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted }}>Delivered</Text>
+                          ) : isLastMessage ? (
+                            <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted }}>Sent</Text>
+                          ) : null}
                         </View>
-                      )}
-                    </View>
-                  </TouchableOpacity>
-
-                  {/* Failed Retry button (WhatsApp-style when sent while offline) */}
-                  {isMe && item.localStatus === 'failed' && !item.isDeleted && (
-                    <TouchableOpacity
-                      onPress={() => handleRetryMessage(item)}
-                      activeOpacity={0.75}
-                      className="flex-row items-center justify-end mt-1 pr-0.5 gap-1"
-                    >
-                      <Ionicons name="alert-circle" size={13} color="#EF4444" />
-                      <Text className="text-[11px] font-bold text-red-500">
-                        Failed {'\u00B7'} Tap to retry
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-
-                  {/* WhatsApp / Instagram-style Sent / Delivered / Seen status under latest sent message */}
-                  {isLastMyMessage && !item.isDeleted && item.localStatus !== 'failed' && (
-                    <View className="flex-row items-center justify-end mt-1 pr-0.5 gap-1">
-                      {isSeen ? (
-                        <>
-                          <Image
-                            source={{ uri: otherAvatar }}
-                            style={{
-                              width: 14,
-                              height: 14,
-                              borderRadius: 7,
-                              backgroundColor: '#E2E8F0',
-                            }}
-                          />
-                          <Text className="text-[11px] font-semibold text-sky-600">
-                            Seen
-                          </Text>
-                        </>
-                      ) : isDelivered ? (
-                        <Text className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                          Delivered
-                        </Text>
-                      ) : isLastMessage ? (
-                        <Text className="text-[11px] font-medium text-slate-400">
-                          Sent
-                        </Text>
                       ) : null}
                     </View>
                   )}
@@ -998,453 +961,221 @@ export default function ChatDetailScreen({ route, navigation, user }) {
           />
         )}
 
+        {/* Floating Scroll-to-Bottom Button */}
+        {showScrollBtn ? (
+          <TouchableOpacity
+            onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
+            style={{
+              position: 'absolute',
+              right: 14,
+              bottom: 186,
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: colors.primary,
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: colors.primary,
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.35,
+              shadowRadius: 8,
+              elevation: 6,
+            }}
+          >
+            <Ionicons name="arrow-down" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+        ) : null}
+
         {/* Reply / Edit Banner */}
-        {(replyTo || editingMsg) && (
-          <View className="flex-row items-center justify-between px-4 py-2 bg-blue-50 dark:bg-[#1E293B] border-t border-blue-100 dark:border-slate-700">
+        {(replyTo || editingMsg) ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8, backgroundColor: colors.cardAlt, borderTopWidth: 1, borderTopColor: colors.border }}>
             <View className="flex-1 mr-2">
-              <Text className="text-[11px] font-bold text-chatpie-primary">
+              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
                 {editingMsg ? 'Editing message' : 'Replying to'}
               </Text>
-              <Text numberOfLines={1} className="text-xs text-gray-600 dark:text-slate-300">
+              <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textSecondary }}>
                 {(editingMsg || replyTo).text}
               </Text>
             </View>
-            <TouchableOpacity
-              onPress={() => {
-                setReplyTo(null);
-                setEditingMsg(null);
-                setText('');
-              }}
-            >
-              <Ionicons name="close-circle" size={20} color="#9CA3AF" />
+            <TouchableOpacity onPress={() => { setReplyTo(null); setEditingMsg(null); setText(''); }}>
+              <Ionicons name="close-circle" size={20} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
-        )}
+        ) : null}
 
-        {/* Input Bar */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingHorizontal: 12,
-            paddingVertical: 10,
-            borderTopWidth: 1,
-            borderTopColor: colors.border,
-            backgroundColor: colors.card,
-          }}
-        >
-          <View
-            style={{
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              backgroundColor: colors.inputBg,
-              borderRadius: 999,
-              paddingHorizontal: 14,
-              paddingVertical: 6,
-            }}
-          >
-            <TouchableOpacity
-              onPress={handlePickImage}
-              disabled={sendingImage}
-              className="mr-2"
-            >
-              {sendingImage ? (
-                <ActivityIndicator size="small" color={colors.primary} />
-              ) : (
-                <Ionicons name="image-outline" size={21} color={colors.primary} />
-              )}
+        {/* Input Pill + Send Button (Mockup Style) */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingTop: 8, paddingBottom: 6, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.headerBg }}>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.inputBg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, borderWidth: 1, borderColor: colors.border }}>
+            <TouchableOpacity onPress={() => setEmojiOpen((p) => !p)} style={{ marginRight: 8 }}>
+              <Ionicons name="happy-outline" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
             <TextInput
-              style={{
-                flex: 1,
-                fontSize: 14,
-                color: colors.text,
-                paddingVertical: 6,
-                outlineStyle: 'none',
-              }}
-              placeholder="Message..."
+              style={{ flex: 1, fontSize: 14, color: colors.text, paddingVertical: 6, outlineStyle: 'none' }}
+              placeholder="Type a message..."
               placeholderTextColor={colors.textMuted}
               value={text}
               onChangeText={emitTyping}
-              onSubmitEditing={handleSend}
+              onSubmitEditing={() => handleSend()}
             />
+            <TouchableOpacity onPress={() => setAttachOpen((p) => !p)} style={{ marginLeft: 6 }}>
+              {sendingImage ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="attach" size={22} color={colors.textSecondary} />}
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => handlePickMedia({ camera: true })} style={{ marginLeft: 8 }}>
+              <Ionicons name="camera-outline" size={22} color={colors.textSecondary} />
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity
-            onPress={handleSend}
-            style={{ backgroundColor: themeColor }}
-            className="ml-2.5 w-10 h-10 rounded-full items-center justify-center"
-          >
+          <TouchableOpacity onPress={() => handleSend()} style={{ backgroundColor: themeColor, marginLeft: 8, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name={editingMsg ? 'checkmark' : 'send'} size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
+
+        {/* Always-Visible Quick Emoji & Sticker Strip (Mockup Style) */}
+        <View style={{ paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.headerBg }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', gap: 14 }}>
+            {['❤️', '😂', '👍', '🔥', '😮', '😢', '🙏', '😎'].map((em) => (
+              <TouchableOpacity key={em} onPress={() => setText((prev) => prev + em)}>
+                <Text style={{ fontSize: 22 }}>{em}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity
+              onPress={() => setEmojiOpen((p) => !p)}
+              style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Ionicons name={emojiOpen ? 'chevron-down' : 'add'} size={17} color={colors.textSecondary} />
+            </TouchableOpacity>
+          </ScrollView>
+        </View>
+
+        {/* Full Emoji / Sticker Drawer when "+" tapped */}
+        {emojiOpen ? (
+          <View style={{ paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border, gap: 8 }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              {QUICK_STICKERS.map((st) => (
+                <TouchableOpacity
+                  key={st}
+                  onPress={async () => {
+                    setEmojiOpen(false);
+                    const msg = await sendMessageApi(conversationId, { type: 'sticker', text: st }).catch(() => null);
+                    if (msg) setMessages((prev) => [...prev, msg]);
+                  }}
+                  style={{ backgroundColor: colors.cardAlt, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}
+                >
+                  <Text style={{ fontSize: 28 }}>{st}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        {/* Always-Visible Sleek Attachment Dock (Camera / Gallery / View Once / Location / Poll / More) */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingTop: 8, paddingBottom: 10, paddingHorizontal: 6, backgroundColor: colors.headerBg, borderTopWidth: 1, borderTopColor: colors.border }}>
+          {[
+            { icon: 'camera-outline', label: 'Camera', onPress: () => handlePickMedia({ camera: true }) },
+            { icon: 'image-outline', label: 'Gallery', onPress: () => handlePickMedia() },
+            { icon: 'eye-off-outline', label: 'View Once', onPress: () => handlePickMedia({ isViewOnce: true }) },
+            { icon: 'location-outline', label: 'Location', onPress: handleShareLocation },
+            { icon: 'bar-chart-outline', label: 'Poll', onPress: () => setPollOpen(true) },
+            { icon: 'grid-outline', label: 'More', onPress: () => setSettingsOpen(true) },
+          ].map((item) => (
+            <TouchableOpacity key={item.label} onPress={item.onPress} style={{ alignItems: 'center', gap: 3, minWidth: 52 }}>
+              <Ionicons name={item.icon} size={22} color={colors.textSecondary} />
+              <Text style={{ fontSize: 10, fontWeight: '600', color: colors.textMuted }}>{item.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
       </KeyboardAvoidingView>
 
-      {/* Instagram-style Chat Info & Settings Modal */}
-      <Modal
+      {/* Full Chat Info Modal */}
+      <ChatInfoModal
         visible={settingsOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSettingsOpen(false)}
-      >
-        <TouchableOpacity
-          className="flex-1 bg-black/40 justify-end"
-          activeOpacity={1}
-          onPress={() => setSettingsOpen(false)}
-        >
-          <View
-            style={{
-              backgroundColor: colors.card,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              paddingHorizontal: 20,
-              paddingTop: 12,
-              paddingBottom: 32,
-              borderTopWidth: isDark ? 1 : 0,
-              borderTopColor: colors.border,
-            }}
-          >
-            <View className="items-center mb-3">
-              <View className="w-10 h-1 rounded-full bg-gray-300" />
-            </View>
+        conversationId={conversationId}
+        otherUser={otherUser}
+        otherOnline={otherOnline}
+        isGroup={isGroup}
+        themeColor={themeColor}
+        wallpaper={wallpaper}
+        fontSize={fontSize}
+        disappearMode={disappearMode}
+        isPinned={isPinned}
+        isMuted={isMuted}
+        isBlocked={isBlocked}
+        onClose={() => setSettingsOpen(false)}
+        onProfile={() => {
+          setSettingsOpen(false);
+          if (!isGroup) navigation.navigate('UserProfile', { userId: otherUser?.userId || otherUser?.id });
+        }}
+        onAudioCall={() => startCall('audio')}
+        onVideoCall={() => startCall('video')}
+        onSearch={() => { setSettingsOpen(false); setSearchOpen(true); }}
+        onToggleFlag={async (action) => {
+          await toggleConversationFlagApi(conversationId, action).catch(() => { });
+          if (action === 'pin') setIsPinned((p) => !p);
+          if (action === 'mute') setIsMuted((p) => !p);
+          if (action === 'archive') { setSettingsOpen(false); navigation.goBack(); }
+        }}
+        onUpdateSettings={(u) => {
+          if (u.themeColor) setThemeColor(u.themeColor);
+          if (u.wallpaper) setWallpaper(u.wallpaper);
+          if (u.fontSize) setFontSize(u.fontSize);
+          if (u.disappearMode) setDisappearMode(u.disappearMode);
+        }}
+        onCleared={() => setMessages([])}
+        onBlockedChange={setIsBlocked}
+        onToast={showToast}
+      />
 
-            {/* Profile Card */}
-            <View className="items-center pb-4 border-b border-gray-100 dark:border-slate-800">
-              <Avatar uri={otherAvatar} size={68} online={otherOnline} />
-              <Text className="text-base font-extrabold text-gray-900 dark:text-slate-50 mt-2.5">
-                {otherUser?.name || otherUser?.username || 'Chat User'}
-              </Text>
-              {otherUser?.username ? (
-                <Text className="text-xs text-gray-500 dark:text-slate-400">@{otherUser.username}</Text>
-              ) : null}
-
-              {/* Quick Actions Row */}
-              <View className="flex-row items-center justify-center gap-6 mt-4">
-                <TouchableOpacity
-                  onPress={() => {
-                    setSettingsOpen(false);
-                    navigation.navigate('UserProfile', {
-                      userId: otherUser?.userId || otherUser?.id,
-                    });
-                  }}
-                  className="items-center"
-                >
-                  <View className="w-11 h-11 rounded-full bg-slate-100 dark:bg-[#1E293B] items-center justify-center">
-                    <Ionicons name="person-outline" size={20} color="#0F172A" />
-                  </View>
-                  <Text className="text-[11px] font-semibold text-gray-700 dark:text-slate-200 mt-1">
-                    Profile
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => startCall('audio')}
-                  className="items-center"
-                >
-                  <View className="w-11 h-11 rounded-full bg-blue-50 dark:bg-[#1E293B] items-center justify-center">
-                    <Ionicons name="call-outline" size={20} color="#2563EB" />
-                  </View>
-                  <Text className="text-[11px] font-semibold text-gray-700 dark:text-slate-200 mt-1">
-                    Audio
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => startCall('video')}
-                  className="items-center"
-                >
-                  <View className="w-11 h-11 rounded-full bg-blue-50 dark:bg-[#1E293B] items-center justify-center">
-                    <Ionicons name="videocam-outline" size={20} color="#2563EB" />
-                  </View>
-                  <Text className="text-[11px] font-semibold text-gray-700 dark:text-slate-200 mt-1">
-                    Video
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => {
-                    setSettingsOpen(false);
-                    setSearchOpen(true);
-                  }}
-                  className="items-center"
-                >
-                  <View className="w-11 h-11 rounded-full bg-slate-100 dark:bg-[#1E293B] items-center justify-center">
-                    <Ionicons name="search" size={19} color="#0F172A" />
-                  </View>
-                  <Text className="text-[11px] font-semibold text-gray-700 dark:text-slate-200 mt-1">
-                    Search
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Chat Theme Color Picker */}
-            <View className="py-3.5 border-b border-gray-100 dark:border-slate-800">
-              <Text className="text-xs font-extrabold text-gray-900 dark:text-slate-50 mb-2.5">
-                Chat Theme
-              </Text>
-              <View className="flex-row items-center justify-between">
-                {CHAT_THEMES.map((t) => {
-                  const selected = themeColor === t.color;
-                  return (
-                    <TouchableOpacity
-                      key={t.key}
-                      onPress={() => {
-                        setThemeColor(t.color);
-                        showToast(`Theme changed to ${t.label}`, 'success');
-                      }}
-                      className="items-center"
-                    >
-                      <View
-                        style={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: 17,
-                          backgroundColor: t.color,
-                          borderWidth: selected ? 3 : 0,
-                          borderColor: '#BFDBFE',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        {selected ? (
-                          <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-                        ) : null}
-                      </View>
-                      <Text className="text-[10px] font-medium text-gray-500 dark:text-slate-400 mt-1">
-                        {t.label.split(' ')[0]}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* Disappearing Messages Selector */}
-            <View className="flex-row items-center justify-between py-3.5 border-b border-gray-100 dark:border-slate-800">
-              <View className="flex-row items-center">
-                <Ionicons name="timer-outline" size={20} color="#0F172A" />
-                <Text className="ml-2.5 text-sm font-semibold text-gray-900 dark:text-slate-50">
-                  Disappearing messages
-                </Text>
-              </View>
-              <View className="flex-row gap-1.5">
-                {DISAPPEAR_OPTIONS.map((opt) => (
-                  <TouchableOpacity
-                    key={opt.key}
-                    onPress={() => {
-                      setDisappearMode(opt.key);
-                      showToast(
-                        opt.key === 'off'
-                          ? 'Disappearing messages off'
-                          : `Messages disappear after ${opt.label}`,
-                        'info'
-                      );
-                    }}
-                    className={`px-2.5 py-1 rounded-full ${
-                      disappearMode === opt.key
-                        ? 'bg-chatpie-primary'
-                        : 'bg-slate-100 dark:bg-[#1E293B]'
-                    }`}
-                  >
-                    <Text
-                      className={`text-[11px] font-bold ${
-                        disappearMode === opt.key ? 'text-white' : 'text-gray-600 dark:text-slate-300'
-                      }`}
-                    >
-                      {opt.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-
-            {/* Pin / Mute / Archive Actions */}
-            <TouchableOpacity
-              onPress={() => handleToggleSetting('pin')}
-              className="flex-row items-center justify-between py-3"
-            >
-              <View className="flex-row items-center">
-                <Ionicons name="pin-outline" size={20} color="#0F172A" />
-                <Text className="ml-2.5 text-sm font-semibold text-gray-900 dark:text-slate-50">
-                  Pin conversation
-                </Text>
-              </View>
-              <Text className="text-xs font-bold text-chatpie-primary">
-                {isPinned ? 'Pinned' : 'Off'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => handleToggleSetting('mute')}
-              className="flex-row items-center justify-between py-3"
-            >
-              <View className="flex-row items-center">
-                <Ionicons
-                  name={isMuted ? 'volume-mute-outline' : 'notifications-outline'}
-                  size={20}
-                  color="#0F172A"
-                />
-                <Text className="ml-2.5 text-sm font-semibold text-gray-900 dark:text-slate-50">
-                  Mute notifications
-                </Text>
-              </View>
-              <Text className="text-xs font-bold text-chatpie-primary">
-                {isMuted ? 'Muted' : 'On'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => handleToggleSetting('archive')}
-              className="flex-row items-center py-3 mt-1 border-t border-gray-100 dark:border-slate-800"
-            >
-              <Ionicons name="archive-outline" size={20} color="#EF4444" />
-              <Text className="ml-2.5 text-sm font-semibold text-red-500">
-                Archive chat
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
-
-      {/* Message Actions Modal (React, Reply, Copy, Edit, Unsend) */}
-      <Modal
-        visible={Boolean(selectedMsg)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedMsg(null)}
-      >
-        <TouchableOpacity
-          className="flex-1 bg-black/40 justify-end"
-          activeOpacity={1}
-          onPress={() => setSelectedMsg(null)}
-        >
-          <View className="bg-white dark:bg-[#111827] rounded-t-3xl px-5 pt-4 pb-8">
-            <View className="flex-row justify-around pb-4 border-b border-gray-100 dark:border-slate-800 mb-3">
-              {REACTION_EMOJIS.map((emoji) => (
-                <TouchableOpacity key={emoji} onPress={() => handleReact(emoji)}>
-                  <Text className="text-2xl">{emoji}</Text>
+      {/* Long-Press Message Action Sheet */}
+      <Modal visible={Boolean(selectedMsg)} transparent animationType="slide" onRequestClose={() => setSelectedMsg(null)}>
+        <TouchableOpacity className="flex-1 bg-black/50" activeOpacity={1} onPress={() => setSelectedMsg(null)} />
+        {selectedMsg ? (
+          <View style={{ backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 28, borderTopWidth: 1, borderTopColor: colors.border }}>
+            <View className="flex-row justify-around mb-4">
+              {REACTION_EMOJIS.map((em) => (
+                <TouchableOpacity key={em} onPress={() => handleReact(em)} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontSize: 22 }}>{em}</Text>
                 </TouchableOpacity>
               ))}
             </View>
-
-            <TouchableOpacity
-              onPress={() => {
-                setReplyTo(selectedMsg);
-                setSelectedMsg(null);
-              }}
-              className="flex-row items-center py-3"
-            >
-              <Ionicons name="return-up-back-outline" size={20} color="#374151" />
-              <Text className="ml-3 text-sm font-semibold text-gray-800 dark:text-slate-100">Reply</Text>
-            </TouchableOpacity>
-
-            {selectedMsg?.text ? (
-              <TouchableOpacity
-                onPress={() => handleCopy(selectedMsg)}
-                className="flex-row items-center py-3"
-              >
-                <Ionicons name="copy-outline" size={20} color="#374151" />
-                <Text className="ml-3 text-sm font-semibold text-gray-800 dark:text-slate-100">Copy</Text>
+            {[
+              { icon: 'arrow-undo-outline', label: 'Reply', onPress: () => { setReplyTo(selectedMsg); setSelectedMsg(null); } },
+              { icon: selectedMsg.isStarred ? 'star' : 'star-outline', label: selectedMsg.isStarred ? 'Unstar' : 'Star message', onPress: () => handleStar(selectedMsg) },
+              { icon: 'arrow-redo-outline', label: 'Forward', onPress: () => { setForwardMsg(selectedMsg); setSelectedMsg(null); } },
+              { icon: 'information-circle-outline', label: 'Message Info', onPress: () => { setInfoMsg(selectedMsg); setSelectedMsg(null); } },
+              ...(selectedMsg.text ? [{ icon: 'copy-outline', label: 'Copy', onPress: () => { if (Platform.OS === 'web') navigator?.clipboard?.writeText(selectedMsg.text).catch(() => { }); setSelectedMsg(null); showToast('Copied!', 'success'); } }] : []),
+              ...(selectedMsg.senderId === myUserId && selectedMsg.type === 'text' ? [{ icon: 'create-outline', label: 'Edit', onPress: () => { setEditingMsg(selectedMsg); setText(selectedMsg.text); setSelectedMsg(null); } }] : []),
+              { icon: 'trash-outline', label: 'Delete for me', color: '#F59E0B', onPress: () => handleDelete(selectedMsg, 'me') },
+              ...(selectedMsg.senderId === myUserId ? [{ icon: 'trash', label: 'Delete for everyone', color: '#EF4444', onPress: () => handleDelete(selectedMsg, 'everyone') }] : []),
+            ].map((act) => (
+              <TouchableOpacity key={act.label} onPress={act.onPress} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: colors.borderSoft }}>
+                <Ionicons name={act.icon} size={19} color={act.color || colors.text} />
+                <Text style={{ marginLeft: 12, fontSize: 14, fontWeight: '600', color: act.color || colors.text }}>{act.label}</Text>
               </TouchableOpacity>
-            ) : null}
-
-            {selectedMsg?.senderId === myUserId && selectedMsg?.text ? (
-              <TouchableOpacity
-                onPress={() => {
-                  setEditingMsg(selectedMsg);
-                  setText(selectedMsg.text);
-                  setSelectedMsg(null);
-                }}
-                className="flex-row items-center py-3"
-              >
-                <Ionicons name="create-outline" size={20} color="#374151" />
-                <Text className="ml-3 text-sm font-semibold text-gray-800 dark:text-slate-100">Edit</Text>
-              </TouchableOpacity>
-            ) : null}
-
-            {selectedMsg?.senderId === myUserId ? (
-              <TouchableOpacity
-                onPress={() => handleDelete(selectedMsg)}
-                className="flex-row items-center py-3"
-              >
-                <Ionicons name="trash-outline" size={20} color="#EF4444" />
-                <Text className="ml-3 text-sm font-semibold text-red-500">Unsend</Text>
-              </TouchableOpacity>
-            ) : null}
+            ))}
           </View>
-        </TouchableOpacity>
+        ) : null}
       </Modal>
-      {/* Full-Screen Chat Image Viewer & Download Modal */}
-      <Modal
-        visible={Boolean(previewImageMsg)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPreviewImageMsg(null)}
-      >
-        <View className="flex-1 bg-black/95 justify-between">
-          <SafeAreaView edges={['top']}>
-            <View className="flex-row items-center justify-between px-4 py-3">
-              <View className="flex-row items-center flex-1 mr-3">
-                <TouchableOpacity
-                  onPress={() => setPreviewImageMsg(null)}
-                  className="w-10 h-10 rounded-full bg-white/15 items-center justify-center mr-3"
-                >
-                  <Ionicons name="close" size={22} color="#FFFFFF" />
-                </TouchableOpacity>
-                <View>
-                  <Text className="text-white text-sm font-bold">
-                    {previewImageMsg?.senderId === myUserId
-                      ? 'You'
-                      : otherUser?.name || otherUser?.username || 'Photo'}
-                  </Text>
-                  <Text className="text-white/65 text-[11px]">
-                    {formatLocalTime(previewImageMsg?.createdAt, previewImageMsg?.time || '')}
-                  </Text>
-                </View>
-              </View>
 
-              <TouchableOpacity
-                onPress={handleDownloadChatImage}
-                disabled={downloadingImage}
-                activeOpacity={0.85}
-                className="flex-row items-center bg-chatpie-primary px-4 py-2 rounded-full"
-              >
-                {downloadingImage ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Ionicons name="download-outline" size={16} color="#FFFFFF" />
-                    <Text className="text-white text-xs font-extrabold ml-1.5">
-                      Download
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </View>
-          </SafeAreaView>
-
-          <View className="flex-1 items-center justify-center px-3">
-            {previewImageMsg?.mediaUrl ? (
-              <Image
-                source={{ uri: previewImageMsg.mediaUrl }}
-                style={{ width: '100%', height: '82%' }}
-                resizeMode="contain"
-              />
-            ) : null}
+      {/* Full-Screen Chat Image Viewer with Download */}
+      <Modal visible={Boolean(previewImageMsg)} transparent animationType="fade" onRequestClose={() => setPreviewImageMsg(null)}>
+        <View className="flex-1 bg-black">
+          <View className="flex-row items-center justify-between px-4 pt-12 pb-3">
+            <TouchableOpacity onPress={() => setPreviewImageMsg(null)} className="w-10 h-10 rounded-full bg-white/15 items-center justify-center">
+              <Ionicons name="close" size={22} color="#FFFFFF" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleDownloadChatImage} disabled={downloadingImage} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.primary, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999 }}>
+              {downloadingImage ? <ActivityIndicator size="small" color="#FFFFFF" /> : <><Ionicons name="download-outline" size={16} color="#FFFFFF" /><Text className="text-white text-xs font-bold ml-1.5">Download</Text></>}
+            </TouchableOpacity>
           </View>
-
-          {previewImageMsg?.text ? (
-            <SafeAreaView edges={['bottom']}>
-              <Text className="text-white text-sm text-center px-6 pb-4">
-                {previewImageMsg.text}
-              </Text>
-            </SafeAreaView>
-          ) : (
-            <View className="h-6" />
-          )}
+          {previewImageMsg?.mediaUrl ? (
+            <Image source={{ uri: previewImageMsg.mediaUrl }} style={{ flex: 1, width: '100%' }} resizeMode="contain" />
+          ) : null}
         </View>
       </Modal>
+
+      <PollCreatorModal visible={pollOpen} onClose={() => setPollOpen(false)} onCreate={handleCreatePoll} />
+      <ForwardModal visible={Boolean(forwardMsg)} message={forwardMsg} onClose={() => setForwardMsg(null)} onForwarded={(msg, type = 'success') => showToast(msg, type)} />
+      <MessageInfoModal visible={Boolean(infoMsg)} message={infoMsg} onClose={() => setInfoMsg(null)} />
+      <ViewOnceViewerModal mediaUrl={viewOnceUrl} onClose={() => setViewOnceUrl('')} />
     </SafeAreaView>
   );
 }
