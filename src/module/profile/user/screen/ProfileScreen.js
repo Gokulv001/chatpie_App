@@ -34,6 +34,7 @@ import {
   fetchPostInsightsApi,
   updatePostApi,
 } from '../../../home/feed/api/feedApi';
+import { useAppTheme } from '../../../../utils/theme';
 
 const computeLocalCompletion = (profile) => {
   const checks = [
@@ -54,6 +55,7 @@ const computeLocalCompletion = (profile) => {
 };
 
 export default function ProfileScreen({ navigation, user, onSignOut }) {
+  const { isDark, colors } = useAppTheme();
   const [profile, setProfile] = useState(user || null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -268,24 +270,46 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
   const showCompletionCard = completion.percentage < 100;
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <Toast toast={toast} onHide={() => setToast(null)} />
       {/* Modern Top Header */}
-      <View className="bg-[#F1F5F9] border-b border-gray-200/70">
+      <View style={{ backgroundColor: colors.headerBg, borderBottomWidth: 1, borderBottomColor: colors.border }}>
         <View
           style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }}
           className="flex-row items-center justify-between px-4 py-3"
         >
-          <View className="flex-row items-center bg-white border border-gray-200/80 rounded-full pl-1.5 pr-3 py-1">
-            <View className="w-6 h-6 rounded-full bg-chatpie-soft items-center justify-center mr-1.5">
-              <Ionicons name="at" size={14} color="#2563EB" />
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: colors.cardAlt,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 999,
+              paddingLeft: 6,
+              paddingRight: 12,
+              paddingVertical: 4,
+            }}
+          >
+            <View
+              style={{
+                width: 24,
+                height: 24,
+                borderRadius: 12,
+                backgroundColor: colors.soft,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 6,
+              }}
+            >
+              <Ionicons name="at" size={14} color={colors.primary} />
             </View>
-            <Text className="text-sm font-extrabold text-gray-900">
+            <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>
               {username}
             </Text>
             {profile?.verified ? <VerifiedBadge size={14} /> : null}
             {profile?.authProvider === 'google' ? (
-              <View className="ml-1.5 w-4 h-4 rounded-full bg-gray-100 items-center justify-center">
+              <View style={{ marginLeft: 6, width: 16, height: 16, borderRadius: 8, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="logo-google" size={10} color="#DB4437" />
               </View>
             ) : null}
@@ -294,27 +318,36 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
           <View className="flex-row items-center gap-2">
             <TouchableOpacity
               onPress={() => navigation.navigate('CreateTab')}
-              className="w-9 h-9 rounded-2xl bg-white border border-gray-200/80 items-center justify-center"
+              style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Ionicons name="add" size={22} color="#111827" />
+              <Ionicons name="add" size={22} color={colors.text} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => navigation.navigate('Settings')}
-              className="w-9 h-9 rounded-2xl bg-white border border-gray-200/80 items-center justify-center"
+              style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Ionicons name="settings-outline" size={19} color="#111827" />
+              <Ionicons name="settings-outline" size={19} color={colors.text} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleLogoutPress}
               disabled={loggingOut}
-              className="flex-row items-center bg-red-50 border border-red-200/80 px-3 py-2 rounded-2xl"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: isDark ? 'rgba(239,68,68,0.14)' : '#FEF2F2',
+                borderWidth: 1,
+                borderColor: isDark ? 'rgba(239,68,68,0.35)' : '#FECACA',
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 12,
+              }}
             >
               {loggingOut ? (
                 <ActivityIndicator size="small" color="#EF4444" />
               ) : (
                 <>
                   <Ionicons name="log-out-outline" size={16} color="#EF4444" />
-                  <Text className="text-xs font-bold text-red-500 ml-1">
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#EF4444', marginLeft: 4 }}>
                     Logout
                   </Text>
                 </>
@@ -351,11 +384,15 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
           {/* Sleek Modern Profile Header Card (Instagram-style horizontal layout) */}
           <FadeInView delay={40} distance={14}>
             <View
-              className="bg-white rounded-[28px] p-5 border border-gray-100"
               style={{
-                shadowColor: '#0F172A',
+                backgroundColor: colors.card,
+                borderRadius: 28,
+                padding: 20,
+                borderWidth: 1,
+                borderColor: colors.border,
+                shadowColor: '#000000',
                 shadowOffset: { width: 0, height: 6 },
-                shadowOpacity: 0.05,
+                shadowOpacity: isDark ? 0.3 : 0.05,
                 shadowRadius: 16,
                 elevation: 3,
               }}

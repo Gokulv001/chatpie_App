@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   Image,
   Platform,
   ActivityIndicator,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,11 +16,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Toast from '../../../../components/Toast';
 import ConnectionLost from '../../../../components/ConnectionLost';
 import { SettingsSkeleton } from '../../../../components/Skeleton';
-import {
-  getSettingsApi,
-  logoutApi,
-  updateSettingsApi,
-} from '../api/profileApi';
+import { FadeInView, AnimatedPressable } from '../../../../components/Motion';
+import { ACCENT_LIST, useAppTheme } from '../../../../utils/theme';
+import { getSettingsApi, updateSettingsApi } from '../api/profileApi';
 
 const DEFAULT_PREFS = {
   privateAccount: false,
@@ -41,46 +40,176 @@ const SETTING_LABELS = {
 
 function SettingRow({
   icon,
-  iconBg = '#F3F4F6',
-  iconColor = '#374151',
+  iconBg,
+  iconColor,
   title,
   subtitle,
   right,
   onPress,
   isLast = false,
+  colors,
 }) {
   const Container = onPress ? TouchableOpacity : View;
   return (
     <Container
       onPress={onPress}
-      activeOpacity={0.75}
-      className={`flex-row items-center px-4 py-3.5 ${
-        isLast ? '' : 'border-b border-gray-100'
-      }`}
+      activeOpacity={0.72}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        borderBottomWidth: isLast ? 0 : 1,
+        borderBottomColor: colors.borderSoft,
+      }}
     >
       <View
-        style={{ backgroundColor: iconBg }}
-        className="w-9 h-9 rounded-xl items-center justify-center mr-3"
+        style={{
+          backgroundColor: iconBg || colors.cardAlt,
+          width: 38,
+          height: 38,
+          borderRadius: 12,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginRight: 12,
+        }}
       >
-        <Ionicons name={icon} size={18} color={iconColor} />
+        <Ionicons name={icon} size={18} color={iconColor || colors.iconDefault} />
       </View>
 
-      <View className="flex-1 mr-2">
-        <Text className="text-sm font-bold text-gray-900">{title}</Text>
+      <View style={{ flex: 1, marginRight: 8 }}>
+        <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>
+          {title}
+        </Text>
         {subtitle ? (
-          <Text className="text-[11px] text-gray-500 mt-0.5">{subtitle}</Text>
+          <Text
+            style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}
+          >
+            {subtitle}
+          </Text>
         ) : null}
       </View>
 
       {right ||
         (onPress ? (
-          <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         ) : null)}
     </Container>
   );
 }
 
+function ModeToggle({ isDark, colors, onSelect }) {
+  const [width, setWidth] = useState(0);
+  const slide = useRef(new Animated.Value(isDark ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.spring(slide, {
+      toValue: isDark ? 1 : 0,
+      tension: 72,
+      friction: 11,
+      useNativeDriver: true,
+    }).start();
+  }, [isDark, slide]);
+
+  const half = Math.max(0, (width - 8) / 2);
+  const translateX = slide.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, half],
+  });
+
+  return (
+    <View
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={{
+        flexDirection: 'row',
+        backgroundColor: colors.cardAlt,
+        borderRadius: 18,
+        padding: 4,
+        position: 'relative',
+      }}
+    >
+      {width > 0 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 4,
+            left: 4,
+            width: half,
+            height: 40,
+            borderRadius: 14,
+            backgroundColor: colors.card,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: isDark ? 0.35 : 0.08,
+            shadowRadius: 6,
+            elevation: 3,
+            transform: [{ translateX }],
+          }}
+        />
+      ) : null}
+
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => onSelect('light')}
+        style={{
+          flex: 1,
+          height: 40,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
+        }}
+      >
+        <Ionicons
+          name={isDark ? 'sunny-outline' : 'sunny'}
+          size={17}
+          color={!isDark ? colors.primary : colors.textMuted}
+        />
+        <Text
+          style={{
+            fontSize: 13,
+            fontWeight: '700',
+            color: !isDark ? colors.text : colors.textMuted,
+          }}
+        >
+          Light Mode
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => onSelect('dark')}
+        style={{
+          flex: 1,
+          height: 40,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
+        }}
+      >
+        <Ionicons
+          name={isDark ? 'moon' : 'moon-outline'}
+          size={16}
+          color={isDark ? colors.primary : colors.textMuted}
+        />
+        <Text
+          style={{
+            fontSize: 13,
+            fontWeight: '700',
+            color: isDark ? colors.text : colors.textMuted,
+          }}
+        >
+          Dark Mode
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export default function SettingsScreen({ navigation, user, onSignOut }) {
+  const { isDark, accent, colors, setMode, setAccent } = useAppTheme();
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [loadingSettings, setLoadingSettings] = useState(true);
   const [connectionLost, setConnectionLost] = useState(false);
@@ -140,12 +269,24 @@ export default function SettingsScreen({ navigation, user, onSignOut }) {
         'success'
       );
     } catch (err) {
-      // Revert toggle if API save fails
       setPrefs((prev) => ({ ...prev, [key]: prevValue }));
       showToast(err.message || 'Failed to save setting.', 'error');
     } finally {
       setSavingKey(null);
     }
+  };
+
+  const handleModeChange = (nextMode) => {
+    setMode(nextMode);
+    showToast(
+      `${nextMode === 'dark' ? 'Dark' : 'Light'} Mode enabled`,
+      'success'
+    );
+  };
+
+  const handleAccentChange = (item) => {
+    setAccent(item.key);
+    showToast(`${item.label} theme applied`, 'success');
   };
 
   const handleCopy = (label, value) => {
@@ -170,29 +311,57 @@ export default function SettingsScreen({ navigation, user, onSignOut }) {
 
   const displayName = user?.fullName || user?.name || 'User';
   const initial = (displayName || user?.username || 'U').slice(0, 1).toUpperCase();
+  const cardStyle = {
+    backgroundColor: colors.card,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  };
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <Toast toast={toast} onHide={() => setToast(null)} />
 
       {/* Header */}
-      <View className="bg-[#F1F5F9] border-b border-gray-200/70">
+      <View
+        style={{
+          backgroundColor: colors.headerBg,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.border,
+        }}
+      >
         <View
-          style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }}
-          className="flex-row items-center justify-between px-4 py-3"
+          style={{
+            width: '100%',
+            maxWidth: 560,
+            alignSelf: 'center',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+          }}
         >
           <TouchableOpacity
             onPress={() => navigation.goBack()}
-            className="w-10 h-10 rounded-2xl bg-white border border-gray-200/80 items-center justify-center"
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 14,
+              backgroundColor: colors.cardAlt,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
-            <Ionicons name="arrow-back" size={20} color="#111827" />
+            <Ionicons name="arrow-back" size={20} color={colors.text} />
           </TouchableOpacity>
-          <Text className="text-base font-extrabold text-gray-900">
+          <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>
             Settings
           </Text>
-          <View className="w-10 items-center justify-center">
+          <View style={{ width: 40, alignItems: 'center', justifyContent: 'center' }}>
             {loadingSettings || savingKey ? (
-              <ActivityIndicator size="small" color="#2563EB" />
+              <ActivityIndicator size="small" color={colors.primary} />
             ) : null}
           </View>
         </View>
@@ -203,7 +372,7 @@ export default function SettingsScreen({ navigation, user, onSignOut }) {
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 16,
-          paddingBottom: 36,
+          paddingBottom: 40,
           alignItems: 'center',
         }}
       >
@@ -217,280 +386,459 @@ export default function SettingsScreen({ navigation, user, onSignOut }) {
             }}
           />
         ) : (
-        <View style={{ width: '100%', maxWidth: 520, gap: 16 }}>
-          {/* Account Summary Card */}
-          <TouchableOpacity
-            onPress={() => navigation.navigate('EditProfile')}
-            activeOpacity={0.85}
-            className="bg-white rounded-[24px] p-4 border border-gray-100 flex-row items-center"
-            style={{
-              shadowColor: '#111827',
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.04,
-              shadowRadius: 12,
-              elevation: 2,
-            }}
-          >
-            {user?.avatar ? (
-              <Image
-                source={{ uri: user.avatar }}
+          <View style={{ width: '100%', maxWidth: 520, gap: 18 }}>
+            {/* Account Summary Card */}
+            <FadeInView delay={0} duration={320}>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('EditProfile')}
+                activeOpacity={0.85}
                 style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: 26,
-                  backgroundColor: '#F3F4F6',
+                  ...cardStyle,
+                  padding: 16,
+                  flexDirection: 'row',
+                  alignItems: 'center',
                 }}
-              />
-            ) : (
-              <LinearGradient
-                colors={['#2563EB', '#1D4ED8']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
+              >
+                {user?.avatar ? (
+                  <Image
+                    source={{ uri: user.avatar }}
+                    style={{
+                      width: 54,
+                      height: 54,
+                      borderRadius: 27,
+                      backgroundColor: colors.cardAlt,
+                    }}
+                  />
+                ) : (
+                  <LinearGradient
+                    colors={[colors.primary, colors.secondary]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={{
+                      width: 54,
+                      height: 54,
+                      borderRadius: 27,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800' }}>
+                      {initial}
+                    </Text>
+                  </LinearGradient>
+                )}
+
+                <View style={{ flex: 1, marginLeft: 14 }}>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: colors.text }}>
+                    {displayName}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>
+                    @{user?.username} {'\u00B7'} {user?.email}
+                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+                    <View
+                      style={{
+                        backgroundColor: colors.soft,
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: 999,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Ionicons
+                        name={user?.authProvider === 'google' ? 'logo-google' : 'mail'}
+                        size={10}
+                        color={colors.primary}
+                      />
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          fontWeight: '700',
+                          color: colors.primary,
+                          marginLeft: 4,
+                        }}
+                      >
+                        {user?.authProvider === 'google'
+                          ? 'Google Account'
+                          : 'Email Account'}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              </TouchableOpacity>
+            </FadeInView>
+
+            {/* Appearance & Themes (Dark / Light + Accent Colors) */}
+            <FadeInView delay={50} duration={340}>
+              <View>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '800',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.8,
+                    color: colors.textMuted,
+                    paddingHorizontal: 8,
+                    marginBottom: 8,
+                  }}
+                >
+                  Appearance &amp; Themes
+                </Text>
+                <View style={{ ...cardStyle, padding: 14, gap: 14 }}>
+                  <ModeToggle
+                    isDark={isDark}
+                    colors={colors}
+                    onSelect={handleModeChange}
+                  />
+
+                  <View>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: colors.textSecondary,
+                        marginBottom: 10,
+                        paddingHorizontal: 2,
+                      }}
+                    >
+                      App Accent Theme
+                    </Text>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                      }}
+                    >
+                      {ACCENT_LIST.map((item) => {
+                        const selected = accent === item.key;
+                        return (
+                          <AnimatedPressable
+                            key={item.key}
+                            onPress={() => handleAccentChange(item)}
+                            scaleTo={0.92}
+                            style={{ alignItems: 'center', width: 52 }}
+                          >
+                            <LinearGradient
+                              colors={[item.primary, item.secondary]}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 1 }}
+                              style={{
+                                width: 42,
+                                height: 42,
+                                borderRadius: 21,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                borderWidth: selected ? 3 : 0,
+                                borderColor: isDark ? '#FFFFFF' : '#0F172A',
+                              }}
+                            >
+                              {selected ? (
+                                <Ionicons name="checkmark" size={20} color="#FFFFFF" />
+                              ) : null}
+                            </LinearGradient>
+                            <Text
+                              style={{
+                                fontSize: 10,
+                                fontWeight: selected ? '800' : '600',
+                                color: selected ? colors.text : colors.textMuted,
+                                marginTop: 4,
+                              }}
+                            >
+                              {item.label}
+                            </Text>
+                          </AnimatedPressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                </View>
+              </View>
+            </FadeInView>
+
+            {/* Account & Security */}
+            <FadeInView delay={90} duration={340}>
+              <View>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '800',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.8,
+                    color: colors.textMuted,
+                    paddingHorizontal: 8,
+                    marginBottom: 8,
+                  }}
+                >
+                  Account &amp; Security
+                </Text>
+                <View style={cardStyle}>
+                  <SettingRow
+                    colors={colors}
+                    icon="person-outline"
+                    iconBg={colors.soft}
+                    iconColor={colors.primary}
+                    title="Edit Profile"
+                    subtitle="Name, username, bio, photo & website"
+                    onPress={() => navigation.navigate('EditProfile')}
+                  />
+                  <SettingRow
+                    colors={colors}
+                    icon="key-outline"
+                    iconBg={isDark ? 'rgba(99,102,241,0.2)' : '#EEF2FF'}
+                    iconColor="#6366F1"
+                    title="Password & Sign-In"
+                    subtitle={
+                      user?.authProvider === 'google'
+                        ? 'Managed by your Google account'
+                        : 'Reset or change your password'
+                    }
+                    onPress={() =>
+                      showToast(
+                        user?.authProvider === 'google'
+                          ? 'Your account signs in securely with Google.'
+                          : 'Sign out and tap "Forgot password?" to reset via OTP.',
+                        'info'
+                      )
+                    }
+                    isLast
+                  />
+                </View>
+              </View>
+            </FadeInView>
+
+            {/* Privacy */}
+            <FadeInView delay={130} duration={340}>
+              <View>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '800',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.8,
+                    color: colors.textMuted,
+                    paddingHorizontal: 8,
+                    marginBottom: 8,
+                  }}
+                >
+                  Privacy
+                </Text>
+                <View style={cardStyle}>
+                  <SettingRow
+                    colors={colors}
+                    icon="lock-closed-outline"
+                    iconBg={isDark ? 'rgba(217,119,6,0.2)' : '#FEF3C7'}
+                    iconColor="#D97706"
+                    title="Private Account"
+                    subtitle="Only approved followers see your posts"
+                    right={
+                      <Switch
+                        value={prefs.privateAccount}
+                        onValueChange={() => togglePref('privateAccount')}
+                        trackColor={{ false: colors.border, true: colors.primary }}
+                        thumbColor="#FFFFFF"
+                      />
+                    }
+                  />
+                  <SettingRow
+                    colors={colors}
+                    icon="ellipse"
+                    iconBg={isDark ? 'rgba(16,185,129,0.2)' : '#ECFDF5'}
+                    iconColor="#10B981"
+                    title="Show Activity Status"
+                    subtitle="Let friends see when you are online"
+                    right={
+                      <Switch
+                        value={prefs.activityStatus}
+                        onValueChange={() => togglePref('activityStatus')}
+                        trackColor={{ false: colors.border, true: colors.primary }}
+                        thumbColor="#FFFFFF"
+                      />
+                    }
+                  />
+                  <SettingRow
+                    colors={colors}
+                    icon="chatbox-ellipses-outline"
+                    iconBg={colors.soft}
+                    iconColor={colors.primary}
+                    title="Message Requests"
+                    subtitle="Allow new people to send chat requests"
+                    right={
+                      <Switch
+                        value={prefs.messageRequests}
+                        onValueChange={() => togglePref('messageRequests')}
+                        trackColor={{ false: colors.border, true: colors.primary }}
+                        thumbColor="#FFFFFF"
+                      />
+                    }
+                    isLast
+                  />
+                </View>
+              </View>
+            </FadeInView>
+
+            {/* Notifications & Chat */}
+            <FadeInView delay={170} duration={340}>
+              <View>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '800',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.8,
+                    color: colors.textMuted,
+                    paddingHorizontal: 8,
+                    marginBottom: 8,
+                  }}
+                >
+                  Notifications &amp; Chat
+                </Text>
+                <View style={cardStyle}>
+                  <SettingRow
+                    colors={colors}
+                    icon="notifications-outline"
+                    iconBg={colors.soft}
+                    iconColor={colors.primary}
+                    title="Push Notifications"
+                    subtitle="Stay updated on messages and activity"
+                    right={
+                      <Switch
+                        value={prefs.pushNotifications}
+                        onValueChange={() => togglePref('pushNotifications')}
+                        trackColor={{ false: colors.border, true: colors.primary }}
+                        thumbColor="#FFFFFF"
+                      />
+                    }
+                  />
+                  <SettingRow
+                    colors={colors}
+                    icon="heart-outline"
+                    iconBg={isDark ? 'rgba(219,39,119,0.2)' : '#FDF2F8'}
+                    iconColor="#DB2777"
+                    title="Likes & Comments"
+                    subtitle="Get notified when someone interacts"
+                    right={
+                      <Switch
+                        value={prefs.likesCommentsAlerts}
+                        onValueChange={() => togglePref('likesCommentsAlerts')}
+                        trackColor={{ false: colors.border, true: colors.primary }}
+                        thumbColor="#FFFFFF"
+                      />
+                    }
+                  />
+                  <SettingRow
+                    colors={colors}
+                    icon="checkmark-done-outline"
+                    iconBg={isDark ? 'rgba(147,51,234,0.2)' : '#F3E8FF'}
+                    iconColor="#9333EA"
+                    title="Read Receipts"
+                    subtitle="Show when you have seen messages"
+                    right={
+                      <Switch
+                        value={prefs.readReceipts}
+                        onValueChange={() => togglePref('readReceipts')}
+                        trackColor={{ false: colors.border, true: colors.primary }}
+                        thumbColor="#FFFFFF"
+                      />
+                    }
+                    isLast
+                  />
+                </View>
+              </View>
+            </FadeInView>
+
+            {/* Support & About */}
+            <FadeInView delay={210} duration={340}>
+              <View>
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '800',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.8,
+                    color: colors.textMuted,
+                    paddingHorizontal: 8,
+                    marginBottom: 8,
+                  }}
+                >
+                  Support &amp; About
+                </Text>
+                <View style={cardStyle}>
+                  <SettingRow
+                    colors={colors}
+                    icon="share-social-outline"
+                    title="Share Profile Handle"
+                    subtitle={`@${user?.username || 'chatpie'}`}
+                    onPress={() => handleCopy('Handle', `@${user?.username || ''}`)}
+                  />
+                  <SettingRow
+                    colors={colors}
+                    icon="help-circle-outline"
+                    title="Help & Support"
+                    subtitle="Get help with your ChatPie account"
+                    onPress={() => showToast('Support: support@chatpie.app', 'info')}
+                  />
+                  <SettingRow
+                    colors={colors}
+                    icon="document-text-outline"
+                    title="Terms & Privacy Policy"
+                    subtitle="ChatPie community guidelines"
+                    onPress={() =>
+                      showToast('Your data is securely stored in MongoDB.', 'info')
+                    }
+                  />
+                  <SettingRow
+                    colors={colors}
+                    icon="information-circle-outline"
+                    title="App Version"
+                    subtitle="ChatPie v1.0.0"
+                    isLast
+                  />
+                </View>
+              </View>
+            </FadeInView>
+
+            {/* Logout */}
+            <FadeInView delay={240} duration={340}>
+              <TouchableOpacity
+                onPress={handleLogoutPress}
+                disabled={loggingOut}
+                activeOpacity={0.85}
                 style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: 26,
+                  backgroundColor: isDark ? 'rgba(239,68,68,0.14)' : '#FEF2F2',
+                  borderWidth: 1,
+                  borderColor: isDark ? 'rgba(239,68,68,0.35)' : '#FECACA',
+                  borderRadius: 22,
+                  paddingVertical: 16,
+                  flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Text className="text-white text-lg font-extrabold">
-                  {initial}
-                </Text>
-              </LinearGradient>
-            )}
-
-            <View className="flex-1 ml-3.5">
-              <Text className="text-sm font-extrabold text-gray-900">
-                {displayName}
-              </Text>
-              <Text className="text-xs text-gray-500 mt-0.5">
-                @{user?.username} Â· {user?.email}
-              </Text>
-              <View className="flex-row items-center mt-1.5">
-                <View className="bg-chatpie-soft px-2 py-0.5 rounded-full flex-row items-center">
-                  <Ionicons
-                    name={user?.authProvider === 'google' ? 'logo-google' : 'mail'}
-                    size={10}
-                    color="#2563EB"
-                  />
-                  <Text className="text-[10px] font-bold text-chatpie-primary ml-1">
-                    {user?.authProvider === 'google' ? 'Google Account' : 'Email Account'}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
-          </TouchableOpacity>
-
-          {/* Account & Security */}
-          <View>
-            <Text className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400 px-2 mb-2">
-              Account &amp; Security
-            </Text>
-            <View className="bg-white rounded-[24px] border border-gray-100 overflow-hidden">
-              <SettingRow
-                icon="person-outline"
-                iconBg="#EFF6FF"
-                iconColor="#2563EB"
-                title="Edit Profile"
-                subtitle="Name, username, bio, photo & website"
-                onPress={() => navigation.navigate('EditProfile')}
-              />
-              <SettingRow
-                icon="key-outline"
-                iconBg="#EEF2FF"
-                iconColor="#6366F1"
-                title="Password & Sign-In"
-                subtitle={
-                  user?.authProvider === 'google'
-                    ? 'Managed by your Google account'
-                    : 'Reset or change your password'
-                }
-                onPress={() =>
-                  showToast(
-                    user?.authProvider === 'google'
-                      ? 'Your account signs in securely with Google.'
-                      : 'Sign out and tap "Forgot password?" to reset via OTP.',
-                    'info'
-                  )
-                }
-              />
-            
-            </View>
+                {loggingOut ? (
+                  <ActivityIndicator size="small" color="#EF4444" />
+                ) : (
+                  <>
+                    <Ionicons name="log-out-outline" size={19} color="#EF4444" />
+                    <Text
+                      style={{
+                        fontSize: 14,
+                        fontWeight: '800',
+                        color: '#EF4444',
+                        marginLeft: 8,
+                      }}
+                    >
+                      Log Out
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </FadeInView>
           </View>
-
-          {/* Privacy */}
-          <View>
-            <Text className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400 px-2 mb-2">
-              Privacy
-            </Text>
-            <View className="bg-white rounded-[24px] border border-gray-100 overflow-hidden">
-              <SettingRow
-                icon="lock-closed-outline"
-                iconBg="#FEF3C7"
-                iconColor="#D97706"
-                title="Private Account"
-                subtitle="Only approved followers see your posts"
-                right={
-                  <Switch
-                    value={prefs.privateAccount}
-                    onValueChange={() => togglePref('privateAccount')}
-                    trackColor={{ false: '#E5E7EB', true: '#2563EB' }}
-                  />
-                }
-              />
-              <SettingRow
-                icon="ellipse"
-                iconBg="#ECFDF5"
-                iconColor="#10B981"
-                title="Show Activity Status"
-                subtitle="Let friends see when you are online"
-                right={
-                  <Switch
-                    value={prefs.activityStatus}
-                    onValueChange={() => togglePref('activityStatus')}
-                    trackColor={{ false: '#E5E7EB', true: '#2563EB' }}
-                  />
-                }
-              />
-              <SettingRow
-                icon="chatbox-ellipses-outline"
-                iconBg="#EFF6FF"
-                iconColor="#2563EB"
-                title="Message Requests"
-                subtitle="Allow new people to send chat requests"
-                right={
-                  <Switch
-                    value={prefs.messageRequests}
-                    onValueChange={() => togglePref('messageRequests')}
-                    trackColor={{ false: '#E5E7EB', true: '#2563EB' }}
-                  />
-                }
-                isLast
-              />
-            </View>
-          </View>
-
-          {/* Notifications */}
-          <View>
-            <Text className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400 px-2 mb-2">
-              Notifications &amp; Chat
-            </Text>
-            <View className="bg-white rounded-[24px] border border-gray-100 overflow-hidden">
-              <SettingRow
-                icon="notifications-outline"
-                iconBg="#EFF6FF"
-                iconColor="#2563EB"
-                title="Push Notifications"
-                subtitle="Stay updated on messages and activity"
-                right={
-                  <Switch
-                    value={prefs.pushNotifications}
-                    onValueChange={() => togglePref('pushNotifications')}
-                    trackColor={{ false: '#E5E7EB', true: '#2563EB' }}
-                  />
-                }
-              />
-              <SettingRow
-                icon="heart-outline"
-                iconBg="#FDF2F8"
-                iconColor="#DB2777"
-                title="Likes & Comments"
-                subtitle="Get notified when someone interacts"
-                right={
-                  <Switch
-                    value={prefs.likesCommentsAlerts}
-                    onValueChange={() => togglePref('likesCommentsAlerts')}
-                    trackColor={{ false: '#E5E7EB', true: '#2563EB' }}
-                  />
-                }
-              />
-              <SettingRow
-                icon="checkmark-done-outline"
-                iconBg="#F3E8FF"
-                iconColor="#9333EA"
-                title="Read Receipts"
-                subtitle="Show when you have seen messages"
-                right={
-                  <Switch
-                    value={prefs.readReceipts}
-                    onValueChange={() => togglePref('readReceipts')}
-                    trackColor={{ false: '#E5E7EB', true: '#2563EB' }}
-                  />
-                }
-                isLast
-              />
-            </View>
-          </View>
-
-          {/* Support & About */}
-          <View>
-            <Text className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400 px-2 mb-2">
-              Support &amp; About
-            </Text>
-            <View className="bg-white rounded-[24px] border border-gray-100 overflow-hidden">
-              <SettingRow
-                icon="share-social-outline"
-                iconBg="#F3F4F6"
-                iconColor="#374151"
-                title="Share Profile Handle"
-                subtitle={`@${user?.username || 'chatpie'}`}
-                onPress={() =>
-                  handleCopy('Handle', `@${user?.username || ''}`)
-                }
-              />
-              <SettingRow
-                icon="help-circle-outline"
-                iconBg="#F3F4F6"
-                iconColor="#374151"
-                title="Help & Support"
-                subtitle="Get help with your ChatPie account"
-                onPress={() =>
-                  showToast('Support: support@chatpie.app', 'info')
-                }
-              />
-              <SettingRow
-                icon="document-text-outline"
-                iconBg="#F3F4F6"
-                iconColor="#374151"
-                title="Terms & Privacy Policy"
-                subtitle="ChatPie community guidelines"
-                onPress={() =>
-                  showToast('Your data is securely stored in MongoDB.', 'info')
-                }
-              />
-              <SettingRow
-                icon="information-circle-outline"
-                iconBg="#F3F4F6"
-                iconColor="#374151"
-                title="App Version"
-                subtitle="ChatPie v1.0.0"
-                isLast
-              />
-            </View>
-          </View>
-
-          {/* Logout */}
-          <TouchableOpacity
-            onPress={handleLogoutPress}
-            disabled={loggingOut}
-            activeOpacity={0.85}
-            className="bg-red-50 border border-red-200 rounded-[22px] py-4 flex-row items-center justify-center"
-          >
-            {loggingOut ? (
-              <ActivityIndicator size="small" color="#EF4444" />
-            ) : (
-              <>
-                <Ionicons name="log-out-outline" size={19} color="#EF4444" />
-                <Text className="text-sm font-extrabold text-red-500 ml-2">
-                  Log Out
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
         )}
       </ScrollView>
     </SafeAreaView>

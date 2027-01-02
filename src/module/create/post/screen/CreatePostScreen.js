@@ -24,6 +24,7 @@ import KeyboardAwareContainer from '../../../../components/KeyboardAwareContaine
 import Toast from '../../../../components/Toast';
 import { createPostApi } from '../api/createPostApi';
 import { createStoryApi } from '../../../home/feed/api/feedApi';
+import { useAppTheme } from '../../../../utils/theme';
 
 const ASPECT_RATIOS = [
   { key: '1:1', label: 'Square', ratio: 1 },
@@ -110,6 +111,7 @@ const fetchItunesPreview = async (term) => {
 };
 
 export default function CreatePostScreen({ navigation, user }) {
+  const { colors } = useAppTheme();
   const [selectedImage, setSelectedImage] = useState('');
   const [caption, setCaption] = useState('');
   const [location, setLocation] = useState('');
@@ -434,20 +436,20 @@ export default function CreatePostScreen({ navigation, user }) {
     )}&background=2563EB&color=fff`;
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <Toast toast={toast} onHide={() => setToast(null)} />
 
       {/* Header */}
-      <View className="bg-white border-b border-gray-100">
+      <View style={{ backgroundColor: colors.headerBg, borderBottomWidth: 1, borderBottomColor: colors.border }}>
         <View
           style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }}
           className="flex-row items-center justify-between px-4 py-3"
         >
           <View>
-            <Text className="text-lg font-extrabold text-slate-900">
+            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>
               Create Post
             </Text>
-            <Text className="text-[11px] font-medium text-slate-400">
+            <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted }}>
               Share a moment with your circle
             </Text>
           </View>
@@ -457,21 +459,29 @@ export default function CreatePostScreen({ navigation, user }) {
               <TouchableOpacity
                 onPress={() => setPreviewMode((p) => !p)}
                 activeOpacity={0.8}
-                className={`px-3 py-2 rounded-full border flex-row items-center ${
-                  previewMode
-                    ? 'bg-blue-50 border-blue-200'
-                    : 'bg-slate-50 border-slate-200'
-                }`}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: previewMode ? colors.soft : colors.cardAlt,
+                  borderColor: previewMode ? colors.primary + '55' : colors.border,
+                }}
               >
                 <Ionicons
                   name={previewMode ? 'create-outline' : 'eye-outline'}
                   size={14}
-                  color={previewMode ? '#2563EB' : '#475569'}
+                  color={previewMode ? colors.primary : colors.textSecondary}
                 />
                 <Text
-                  className={`text-xs font-bold ml-1 ${
-                    previewMode ? 'text-chatpie-primary' : 'text-slate-600'
-                  }`}
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    marginLeft: 4,
+                    color: previewMode ? colors.primary : colors.textSecondary,
+                  }}
                 >
                   {previewMode ? 'Edit' : 'Preview'}
                 </Text>

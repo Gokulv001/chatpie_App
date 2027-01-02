@@ -36,8 +36,10 @@ import {
 } from '../api/feedApi';
 import { fetchNotificationsApi } from '../../../notifications/activity/api/notificationApi';
 import { connectSocket } from '../../../../utils/socketClient';
+import { useAppTheme } from '../../../../utils/theme';
 
 export default function HomeScreen({ navigation, user, unreadChatCount = 0 }) {
+  const { isDark, colors } = useAppTheme();
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
   const [activeStory, setActiveStory] = useState(null);
@@ -320,14 +322,43 @@ export default function HomeScreen({ navigation, user, unreadChatCount = 0 }) {
       <TouchableOpacity
         onPress={() => navigation.navigate('CreateTab')}
         activeOpacity={0.85}
-        className="mx-4 mt-3 mb-1 bg-white rounded-2xl px-3.5 py-2.5 flex-row items-center border border-gray-100"
+        style={{
+          marginHorizontal: 16,
+          marginTop: 12,
+          marginBottom: 4,
+          backgroundColor: colors.card,
+          borderRadius: 18,
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+          flexDirection: 'row',
+          alignItems: 'center',
+          borderWidth: 1,
+          borderColor: colors.border,
+        }}
       >
         <Avatar uri={userAvatar} size={36} />
-        <Text className="flex-1 ml-3 text-sm text-gray-400 font-medium">
+        <Text
+          style={{
+            flex: 1,
+            marginLeft: 12,
+            fontSize: 14,
+            color: colors.textMuted,
+            fontWeight: '500',
+          }}
+        >
           Share a moment, {firstName}...
         </Text>
-        <View className="w-9 h-9 rounded-xl bg-chatpie-soft items-center justify-center">
-          <Ionicons name="camera" size={18} color="#2563EB" />
+        <View
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 12,
+            backgroundColor: colors.soft,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons name="camera" size={18} color={colors.primary} />
         </View>
       </TouchableOpacity>
 
@@ -347,11 +378,17 @@ export default function HomeScreen({ navigation, user, unreadChatCount = 0 }) {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <Toast toast={toast} onHide={() => setToast(null)} />
 
       {/* Floating Header Bar */}
-      <View className="bg-[#F1F5F9]">
+      <View
+        style={{
+          backgroundColor: colors.headerBg,
+          borderBottomWidth: isDark ? 1 : 0,
+          borderBottomColor: colors.border,
+        }}
+      >
         <View
           style={{ width: '100%', maxWidth: 600, alignSelf: 'center' }}
           className="flex-row items-center justify-between px-4 py-3"
@@ -361,21 +398,64 @@ export default function HomeScreen({ navigation, user, unreadChatCount = 0 }) {
           <View className="flex-row items-center gap-2.5">
             <TouchableOpacity
               onPress={() => navigation.navigate('Notifications')}
-              className="w-10 h-10 rounded-2xl bg-white border border-gray-100 items-center justify-center relative"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 14,
+                backgroundColor: colors.cardAlt,
+                borderWidth: 1,
+                borderColor: colors.border,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              className="relative"
             >
-              <Ionicons name="notifications-outline" size={21} color="#111827" />
+              <Ionicons name="notifications-outline" size={21} color={colors.text} />
               {unreadNotifCount > 0 ? (
-                <View className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-chatpie-primary" />
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: 8,
+                    right: 10,
+                    width: 8,
+                    height: 8,
+                    borderRadius: 4,
+                    backgroundColor: colors.primary,
+                  }}
+                />
               ) : null}
             </TouchableOpacity>
 
             <TouchableOpacity
               onPress={() => navigation.navigate('ChatTab')}
-              className="w-10 h-10 rounded-2xl bg-gray-900 items-center justify-center relative"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 14,
+                backgroundColor: colors.primary,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              className="relative"
             >
               <Ionicons name="chatbubble-ellipses" size={19} color="#FFFFFF" />
               {unreadChatCount > 0 && (
-                <View className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-chatpie-primary items-center justify-center px-1 border-2 border-[#F1F5F9]">
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: -4,
+                    right: -4,
+                    minWidth: 18,
+                    height: 18,
+                    borderRadius: 9,
+                    backgroundColor: '#EF4444',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: 4,
+                    borderWidth: 2,
+                    borderColor: colors.headerBg,
+                  }}
+                >
                   <Text className="text-[9px] font-extrabold text-white">
                     {unreadChatCount}
                   </Text>
@@ -411,17 +491,34 @@ export default function HomeScreen({ navigation, user, unreadChatCount = 0 }) {
               }}
             />
           ) : (
-            <View className="mx-4 mt-4 bg-white rounded-3xl p-10 items-center border border-gray-100">
-              <Ionicons name="camera-outline" size={34} color="#D1D5DB" />
-              <Text className="text-gray-700 text-sm font-bold mt-2">
+            <View
+              style={{
+                marginHorizontal: 16,
+                marginTop: 16,
+                backgroundColor: colors.card,
+                borderRadius: 24,
+                padding: 40,
+                alignItems: 'center',
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              <Ionicons name="camera-outline" size={34} color={colors.textMuted} />
+              <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 8 }}>
                 No posts yet
               </Text>
-              <Text className="text-gray-400 text-xs mt-1 text-center">
+              <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 4, textAlign: 'center' }}>
                 Be the first to share a moment with ChatPie!
               </Text>
               <TouchableOpacity
                 onPress={() => navigation.navigate('CreateTab')}
-                className="mt-4 bg-gray-900 px-5 py-2.5 rounded-full"
+                style={{
+                  marginTop: 16,
+                  backgroundColor: colors.primary,
+                  paddingHorizontal: 20,
+                  paddingVertical: 10,
+                  borderRadius: 999,
+                }}
               >
                 <Text className="text-white text-xs font-bold">Create Post</Text>
               </TouchableOpacity>

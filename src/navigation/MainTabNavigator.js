@@ -4,6 +4,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useAppTheme } from '../utils/theme';
 import HomeScreen from '../module/home/feed/screen/HomeScreen';
 import ExploreScreen from '../module/explore/search/screen/ExploreScreen';
 import CreatePostScreen from '../module/create/post/screen/CreatePostScreen';
@@ -17,6 +18,7 @@ const BUBBLE_SIZE = 58;
 const BAR_HORIZONTAL_PAD = 8;
 
 function NotchedTabBar({ state, navigation, unreadChatCount }) {
+  const { isDark, colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, Platform.OS === 'ios' ? 12 : 6);
   const [barWidth, setBarWidth] = useState(0);
@@ -83,25 +85,27 @@ function NotchedTabBar({ state, navigation, unreadChatCount }) {
     <View
       onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
       style={{
-        backgroundColor: '#F1F5F9',
+        backgroundColor: colors.bg,
         paddingTop: 22,
         position: 'relative',
       }}
     >
-      {/* Main white rounded tab bar */}
+      {/* Main rounded tab bar */}
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          backgroundColor: '#FFFFFF',
+          backgroundColor: colors.tabBarBg,
           borderTopLeftRadius: 24,
           borderTopRightRadius: 24,
+          borderTopWidth: isDark ? 1 : 0,
+          borderTopColor: colors.border,
           paddingHorizontal: BAR_HORIZONTAL_PAD,
           paddingBottom: bottomPad,
           height: 60 + bottomPad,
-          shadowColor: '#0F172A',
+          shadowColor: '#000000',
           shadowOffset: { width: 0, height: -4 },
-          shadowOpacity: 0.06,
+          shadowOpacity: isDark ? 0.3 : 0.06,
           shadowRadius: 12,
           elevation: 10,
         }}
@@ -139,7 +143,7 @@ function NotchedTabBar({ state, navigation, unreadChatCount }) {
                   <Ionicons
                     name={getIcon(route.name, false)}
                     size={route.name === 'CreateTab' ? 27 : 23}
-                    color="#94A3B8"
+                    color={colors.textMuted}
                   />
                   {showBadge ? (
                     <View
@@ -150,9 +154,9 @@ function NotchedTabBar({ state, navigation, unreadChatCount }) {
                         minWidth: 18,
                         height: 18,
                         borderRadius: 9,
-                        backgroundColor: '#2563EB',
+                        backgroundColor: colors.primary,
                         borderWidth: 2,
-                        borderColor: '#FFFFFF',
+                        borderColor: colors.tabBarBg,
                         alignItems: 'center',
                         justifyContent: 'center',
                         paddingHorizontal: 3,
@@ -179,7 +183,7 @@ function NotchedTabBar({ state, navigation, unreadChatCount }) {
         })}
       </View>
 
-      {/* Sliding glowing blue highlight circle + carved notch cradle */}
+      {/* Sliding glowing accent highlight circle + carved notch cradle */}
       {barWidth > 0 ? (
         <Animated.View
           pointerEvents="none"
@@ -190,7 +194,7 @@ function NotchedTabBar({ state, navigation, unreadChatCount }) {
             width: CRADLE_SIZE,
             height: CRADLE_SIZE,
             borderRadius: CRADLE_SIZE / 2,
-            backgroundColor: '#F1F5F9',
+            backgroundColor: colors.bg,
             alignItems: 'center',
             justifyContent: 'center',
             padding: 7,
@@ -204,15 +208,15 @@ function NotchedTabBar({ state, navigation, unreadChatCount }) {
               borderRadius: BUBBLE_SIZE / 2,
               overflow: 'hidden',
               transform: [{ scale: popAnim }],
-              shadowColor: '#2563EB',
+              shadowColor: colors.primary,
               shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: 0.38,
+              shadowOpacity: 0.42,
               shadowRadius: 14,
               elevation: 10,
             }}
           >
             <LinearGradient
-              colors={['#2563EB', '#0EA5E9']}
+              colors={[colors.primary, colors.secondary]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{
@@ -240,7 +244,7 @@ function NotchedTabBar({ state, navigation, unreadChatCount }) {
                 borderRadius: 9,
                 backgroundColor: '#EF4444',
                 borderWidth: 2,
-                borderColor: '#F1F5F9',
+                borderColor: colors.bg,
                 alignItems: 'center',
                 justifyContent: 'center',
                 paddingHorizontal: 3,

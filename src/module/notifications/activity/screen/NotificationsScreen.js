@@ -15,6 +15,7 @@ import Toast from '../../../../components/Toast';
 import ConnectionLost from '../../../../components/ConnectionLost';
 import { NotificationsSkeleton } from '../../../../components/Skeleton';
 import { connectSocket } from '../../../../utils/socketClient';
+import { useAppTheme } from '../../../../utils/theme';
 import {
   acceptFollowRequestApi,
   deleteFollowRequestApi,
@@ -26,6 +27,7 @@ import {
 const GROUP_ORDER = ['Today', 'This Week', 'Earlier'];
 
 export default function NotificationsScreen({ navigation }) {
+  const { colors } = useAppTheme();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -174,9 +176,15 @@ export default function NotificationsScreen({ navigation }) {
   const renderItem = (item, isLast) => (
     <View
       key={item.id}
-      className={`flex-row items-center px-4 py-3.5 ${
-        item.isRead ? '' : 'bg-blue-50/40'
-      } ${isLast ? '' : 'border-b border-gray-100'}`}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        backgroundColor: item.isRead ? 'transparent' : colors.soft,
+        borderBottomWidth: isLast ? 0 : 1,
+        borderBottomColor: colors.borderSoft,
+      }}
     >
       <Avatar
         uri={getAvatar(item.user)}
@@ -184,10 +192,10 @@ export default function NotificationsScreen({ navigation }) {
         hasStory={item.type === 'follow' && !item.isRead}
       />
       <View className="flex-1 ml-3 mr-3">
-        <Text className="text-sm text-gray-900 leading-5">
-          <Text className="font-bold">{item.user.username} </Text>
+        <Text style={{ fontSize: 14, color: colors.text, lineHeight: 20 }}>
+          <Text style={{ fontWeight: '700' }}>{item.user.username} </Text>
           {item.text}
-          <Text className="text-gray-400"> {item.time}</Text>
+          <Text style={{ color: colors.textMuted }}> {item.time}</Text>
         </Text>
       </View>
 
@@ -196,29 +204,34 @@ export default function NotificationsScreen({ navigation }) {
           <TouchableOpacity
             onPress={() => handleAcceptRequest(item)}
             activeOpacity={0.85}
-            className="bg-chatpie-primary px-3.5 py-1.5 rounded-full"
+            style={{ backgroundColor: colors.primary, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 }}
           >
             <Text className="text-xs font-bold text-white">Accept</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => handleDeleteRequest(item)}
             activeOpacity={0.85}
-            className="bg-gray-100 px-3 py-1.5 rounded-full"
+            style={{ backgroundColor: colors.cardAlt, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}
           >
-            <Text className="text-xs font-bold text-gray-700">Delete</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.textSecondary }}>Delete</Text>
           </TouchableOpacity>
         </View>
       ) : item.type === 'follow' ? (
         <TouchableOpacity
           onPress={() => handleToggleFollow(item)}
-          className={`px-4 py-1.5 rounded-full ${
-            item.isFollowing ? 'bg-gray-100' : 'bg-chatpie-primary'
-          }`}
+          style={{
+            paddingHorizontal: 16,
+            paddingVertical: 6,
+            borderRadius: 999,
+            backgroundColor: item.isFollowing ? colors.cardAlt : colors.primary,
+          }}
         >
           <Text
-            className={`text-xs font-bold ${
-              item.isFollowing ? 'text-gray-800' : 'text-white'
-            }`}
+            style={{
+              fontSize: 12,
+              fontWeight: '700',
+              color: item.isFollowing ? colors.text : '#FFFFFF',
+            }}
           >
             {item.isFollowing ? 'Following' : 'Follow'}
           </Text>
@@ -226,7 +239,7 @@ export default function NotificationsScreen({ navigation }) {
       ) : item.postImage ? (
         <Image
           source={{ uri: item.postImage }}
-          className="w-11 h-11 rounded-xl bg-gray-100"
+          style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: colors.cardAlt }}
           resizeMode="cover"
         />
       ) : null}
@@ -234,11 +247,11 @@ export default function NotificationsScreen({ navigation }) {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <Toast toast={toast} onHide={() => setToast(null)} />
 
       {/* Modern Header */}
-      <View className="bg-[#F1F5F9] border-b border-gray-200/70">
+      <View style={{ backgroundColor: colors.headerBg, borderBottomWidth: 1, borderBottomColor: colors.border }}>
         <View
           style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }}
           className="flex-row items-center justify-between px-4 py-3"
@@ -246,11 +259,19 @@ export default function NotificationsScreen({ navigation }) {
           <View className="flex-row items-center">
             <TouchableOpacity
               onPress={() => navigation.goBack()}
-              className="w-10 h-10 rounded-2xl bg-white border border-gray-200/80 items-center justify-center mr-3"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 14,
+                backgroundColor: colors.cardAlt,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 12,
+              }}
             >
-              <Ionicons name="arrow-back" size={20} color="#111827" />
+              <Ionicons name="arrow-back" size={20} color={colors.text} />
             </TouchableOpacity>
-            <Text className="text-lg font-extrabold text-gray-900">
+            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>
               Notifications
             </Text>
           </View>
@@ -258,9 +279,9 @@ export default function NotificationsScreen({ navigation }) {
           {unreadCount > 0 ? (
             <TouchableOpacity
               onPress={handleMarkAllRead}
-              className="bg-chatpie-soft px-3 py-1.5 rounded-full"
+              style={{ backgroundColor: colors.soft, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}
             >
-              <Text className="text-[11px] font-bold text-chatpie-primary">
+              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
                 Mark all read
               </Text>
             </TouchableOpacity>

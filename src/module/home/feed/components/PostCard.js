@@ -20,6 +20,7 @@ import {
   recordDownloadPostApi,
   recordSharePostApi,
 } from '../api/feedApi';
+import { useAppTheme } from '../../../../utils/theme';
 
 // Module-level active post audio controller so only one post plays at a time
 let activeStopCallback = null;
@@ -96,6 +97,7 @@ export default function PostCard({
   onToast,
   onPressUser,
 }) {
+  const { isDark, colors } = useAppTheme();
   const lastTapRef = useRef(0);
   const [showBigHeart, setShowBigHeart] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
@@ -277,15 +279,21 @@ export default function PostCard({
   return (
     <FadeInView duration={360} distance={18}>
       <View
-        className="mx-4 mb-4 bg-white rounded-[28px] p-3.5 border border-gray-100"
-      style={{
-        shadowColor: '#111827',
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.06,
-        shadowRadius: 16,
-        elevation: 3,
-      }}
-    >
+        style={{
+          marginHorizontal: 16,
+          marginBottom: 16,
+          backgroundColor: colors.card,
+          borderRadius: 28,
+          padding: 14,
+          borderWidth: 1,
+          borderColor: colors.border,
+          shadowColor: '#000000',
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: isDark ? 0.3 : 0.06,
+          shadowRadius: 16,
+          elevation: 3,
+        }}
+      >
       {/* Author Header (clickable -> opens user profile like Instagram) */}
       <View className="flex-row items-center justify-between mb-3">
         <TouchableOpacity
@@ -297,14 +305,14 @@ export default function PostCard({
           <View className="ml-3 flex-1">
             <View className="flex-row items-center">
               <Text
-                className="text-[14px] font-extrabold text-gray-900"
+                style={{ fontSize: 14, fontWeight: '800', color: colors.text }}
                 numberOfLines={1}
               >
                 {post.user.name || post.user.username}
               </Text>
               {post.user.verified ? <VerifiedBadge size={14} /> : null}
             </View>
-            <Text className="text-[11px] font-medium text-gray-400">
+            <Text style={{ fontSize: 11, fontWeight: '500', color: colors.textMuted }}>
               @{post.user.username} {'\u00B7'} {(post.timestamp || '').toLowerCase()}
             </Text>
           </View>
@@ -315,15 +323,22 @@ export default function PostCard({
             setReportMode(false);
             setMenuVisible(true);
           }}
-          className="w-9 h-9 rounded-2xl bg-gray-100 items-center justify-center"
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 14,
+            backgroundColor: colors.cardAlt,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          <Ionicons name="ellipsis-horizontal" size={18} color="#374151" />
+          <Ionicons name="ellipsis-horizontal" size={18} color={colors.textSecondary} />
         </TouchableOpacity>
       </View>
 
       {/* Caption above media */}
       {post.caption ? (
-        <Text className="text-[14px] text-gray-800 leading-5 mb-3">
+        <Text style={{ fontSize: 14, color: colors.textSecondary, lineHeight: 20, marginBottom: 12 }}>
           {post.caption}
         </Text>
       ) : null}
@@ -404,20 +419,28 @@ export default function PostCard({
           <TouchableOpacity
             onPress={() => onLike(post.id)}
             activeOpacity={0.8}
-            className={`flex-row items-center px-3.5 py-2 rounded-full ${
-              post.isLiked ? 'bg-chatpie-soft' : 'bg-gray-100'
-            }`}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+              borderRadius: 999,
+              backgroundColor: post.isLiked ? colors.soft : colors.cardAlt,
+            }}
           >
             <Ionicons
               name={post.isLiked ? 'heart' : 'heart-outline'}
               size={18}
-              color={post.isLiked ? '#2563EB' : '#374151'}
+              color={post.isLiked ? colors.primary : colors.textSecondary}
             />
             {!post.hideLikes ? (
               <Text
-                className={`ml-1.5 text-xs font-bold ${
-                  post.isLiked ? 'text-chatpie-primary' : 'text-gray-700'
-                }`}
+                style={{
+                  marginLeft: 6,
+                  fontSize: 12,
+                  fontWeight: '700',
+                  color: post.isLiked ? colors.primary : colors.textSecondary,
+                }}
               >
                 {(post.likes || 0).toLocaleString()}
               </Text>
@@ -433,9 +456,15 @@ export default function PostCard({
               onComment(post);
             }}
             activeOpacity={0.8}
-            className={`flex-row items-center px-3.5 py-2 rounded-full bg-gray-100 ${
-              post.allowComments === false ? 'opacity-50' : ''
-            }`}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+              borderRadius: 999,
+              backgroundColor: colors.cardAlt,
+              opacity: post.allowComments === false ? 0.5 : 1,
+            }}
           >
             <Ionicons
               name={
@@ -444,14 +473,14 @@ export default function PostCard({
                   : 'chatbubble-outline'
               }
               size={17}
-              color="#374151"
+              color={colors.textSecondary}
             />
             {post.allowComments !== false ? (
-              <Text className="ml-1.5 text-xs font-bold text-gray-700">
+              <Text style={{ marginLeft: 6, fontSize: 12, fontWeight: '700', color: colors.textSecondary }}>
                 {(post.comments || []).length}
               </Text>
             ) : (
-              <Text className="ml-1 text-[10px] font-bold text-gray-500">
+              <Text style={{ marginLeft: 4, fontSize: 10, fontWeight: '700', color: colors.textMuted }}>
                 Off
               </Text>
             )}
@@ -459,9 +488,18 @@ export default function PostCard({
 
           {/* Views / share count (hidden when hideShares is ON) */}
           {!post.hideShares ? (
-            <View className="flex-row items-center px-3 py-2 rounded-full bg-gray-100">
-              <Ionicons name="eye-outline" size={16} color="#6B7280" />
-              <Text className="ml-1 text-xs font-bold text-gray-600">
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 999,
+                backgroundColor: colors.cardAlt,
+              }}
+            >
+              <Ionicons name="eye-outline" size={16} color={colors.textMuted} />
+              <Text style={{ marginLeft: 4, fontSize: 12, fontWeight: '700', color: colors.textMuted }}>
                 {(post.viewsCount || 0).toLocaleString()}
               </Text>
             </View>
@@ -470,9 +508,16 @@ export default function PostCard({
           <TouchableOpacity
             onPress={handleShare}
             activeOpacity={0.8}
-            className="w-9 h-9 rounded-full bg-gray-100 items-center justify-center"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              backgroundColor: colors.cardAlt,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
-            <Ionicons name="arrow-redo-outline" size={18} color="#374151" />
+            <Ionicons name="arrow-redo-outline" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
 
           {/* Download button near Share */}
@@ -480,12 +525,19 @@ export default function PostCard({
             onPress={handleDownload}
             disabled={downloading}
             activeOpacity={0.8}
-            className="w-9 h-9 rounded-full bg-gray-100 items-center justify-center"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              backgroundColor: colors.cardAlt,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
             {downloading ? (
-              <ActivityIndicator size="small" color="#2563EB" />
+              <ActivityIndicator size="small" color={colors.primary} />
             ) : (
-              <Ionicons name="download-outline" size={18} color="#374151" />
+              <Ionicons name="download-outline" size={18} color={colors.textSecondary} />
             )}
           </TouchableOpacity>
         </View>
@@ -493,14 +545,19 @@ export default function PostCard({
         <TouchableOpacity
           onPress={() => onSave(post.id)}
           activeOpacity={0.8}
-          className={`w-9 h-9 rounded-full items-center justify-center ${
-            post.isSaved ? 'bg-gray-900' : 'bg-gray-100'
-          }`}
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: post.isSaved ? colors.primary : colors.cardAlt,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
           <Ionicons
             name={post.isSaved ? 'bookmark' : 'bookmark-outline'}
             size={17}
-            color={post.isSaved ? '#FFFFFF' : '#374151'}
+            color={post.isSaved ? '#FFFFFF' : colors.textSecondary}
           />
         </TouchableOpacity>
       </View>
@@ -509,15 +566,23 @@ export default function PostCard({
       {(post.comments || []).length > 0 && (
         <TouchableOpacity
           onPress={() => onComment(post)}
-          className="mt-3 pt-2.5 border-t border-gray-100 flex-row items-center justify-between"
+          style={{
+            marginTop: 12,
+            paddingTop: 10,
+            borderTopWidth: 1,
+            borderTopColor: colors.borderSoft,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
         >
-          <Text numberOfLines={1} className="text-xs text-gray-500 flex-1 mr-2">
-            <Text className="font-bold text-gray-800">
+          <Text numberOfLines={1} style={{ fontSize: 12, color: colors.textMuted, flex: 1, marginRight: 8 }}>
+            <Text style={{ fontWeight: '700', color: colors.text }}>
               {post.comments[post.comments.length - 1].username}{' '}
             </Text>
             {post.comments[post.comments.length - 1].text}
           </Text>
-          <Text className="text-[11px] font-bold text-chatpie-primary">
+          <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
             View all
           </Text>
         </TouchableOpacity>
@@ -535,30 +600,41 @@ export default function PostCard({
           activeOpacity={1}
           onPress={closeMenu}
         />
-        <View className="bg-white rounded-t-3xl px-5 pt-3 pb-7">
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderTopLeftRadius: 24,
+            borderTopRightRadius: 24,
+            paddingHorizontal: 20,
+            paddingTop: 12,
+            paddingBottom: 28,
+            borderTopWidth: isDark ? 1 : 0,
+            borderTopColor: colors.border,
+          }}
+        >
           <View className="items-center mb-4">
-            <View className="w-10 h-1 rounded-full bg-gray-300" />
+            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
           </View>
 
           {!reportMode ? (
             <View className="gap-2">
-              <Text className="text-xs font-extrabold uppercase tracking-wider text-gray-400 mb-1">
+              <Text style={{ fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8, color: colors.textMuted, marginBottom: 4 }}>
                 Post Options
               </Text>
 
               <TouchableOpacity
                 onPress={handleSelectNotInterested}
                 activeOpacity={0.8}
-                className="flex-row items-center bg-gray-50 rounded-2xl px-4 py-3.5"
+                style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.cardAlt, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14 }}
               >
-                <View className="w-9 h-9 rounded-xl bg-gray-200 items-center justify-center mr-3">
-                  <Ionicons name="eye-off-outline" size={18} color="#374151" />
+                <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: colors.border, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                  <Ionicons name="eye-off-outline" size={18} color={colors.text} />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-sm font-bold text-gray-900">
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>
                     Not Interested
                   </Text>
-                  <Text className="text-[11px] text-gray-500">
+                  <Text style={{ fontSize: 11, color: colors.textMuted }}>
                     Hide this post from your ChatPie feed
                   </Text>
                 </View>
@@ -567,16 +643,23 @@ export default function PostCard({
               <TouchableOpacity
                 onPress={() => setReportMode(true)}
                 activeOpacity={0.8}
-                className="flex-row items-center bg-red-50 rounded-2xl px-4 py-3.5"
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: isDark ? 'rgba(239,68,68,0.14)' : '#FEF2F2',
+                  borderRadius: 16,
+                  paddingHorizontal: 16,
+                  paddingVertical: 14,
+                }}
               >
-                <View className="w-9 h-9 rounded-xl bg-red-100 items-center justify-center mr-3">
+                <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: isDark ? 'rgba(239,68,68,0.22)' : '#FEE2E2', alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
                   <Ionicons name="flag-outline" size={18} color="#EF4444" />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-sm font-bold text-red-600">
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#EF4444' }}>
                     Report Post
                   </Text>
-                  <Text className="text-[11px] text-red-400">
+                  <Text style={{ fontSize: 11, color: isDark ? '#FCA5A5' : '#F87171' }}>
                     Let us know if something is wrong
                   </Text>
                 </View>
@@ -585,9 +668,9 @@ export default function PostCard({
 
               <TouchableOpacity
                 onPress={closeMenu}
-                className="mt-2 py-3 rounded-2xl bg-gray-100 items-center"
+                style={{ marginTop: 8, paddingVertical: 12, borderRadius: 16, backgroundColor: colors.cardAlt, alignItems: 'center' }}
               >
-                <Text className="text-sm font-bold text-gray-700">Cancel</Text>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textSecondary }}>Cancel</Text>
               </TouchableOpacity>
             </View>
           ) : (
@@ -597,9 +680,9 @@ export default function PostCard({
                   onPress={() => setReportMode(false)}
                   className="mr-2 p-1"
                 >
-                  <Ionicons name="arrow-back" size={20} color="#111827" />
+                  <Ionicons name="arrow-back" size={20} color={colors.text} />
                 </TouchableOpacity>
-                <Text className="text-base font-extrabold text-gray-900">
+                <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>
                   Why are you reporting?
                 </Text>
               </View>
@@ -609,12 +692,12 @@ export default function PostCard({
                   key={reason}
                   onPress={() => handleSelectReportReason(reason)}
                   activeOpacity={0.8}
-                  className="flex-row items-center justify-between bg-gray-50 rounded-2xl px-4 py-3.5"
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.cardAlt, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14 }}
                 >
-                  <Text className="text-sm font-semibold text-gray-800">
+                  <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>
                     {reason}
                   </Text>
-                  <Ionicons name="chevron-forward" size={16} color="#9CA3AF" />
+                  <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                 </TouchableOpacity>
               ))}
             </View>

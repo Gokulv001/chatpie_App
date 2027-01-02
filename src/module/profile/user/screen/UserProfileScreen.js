@@ -23,8 +23,10 @@ import { getUserProfileApi } from '../api/profileApi';
 import ConnectionsModal from '../components/ConnectionsModal';
 import { toggleFollowUserApi } from '../../../notifications/activity/api/notificationApi';
 import { startConversationApi } from '../../../chat/inbox/api/chatApi';
+import { useAppTheme } from '../../../../utils/theme';
 
 export default function UserProfileScreen({ route, navigation }) {
+  const { colors } = useAppTheme();
   const { userId, previewUser } = route.params || {};
   const { width } = useWindowDimensions();
   const cardWidth = Math.min(width - 32, 520);
@@ -150,24 +152,24 @@ export default function UserProfileScreen({ route, navigation }) {
   const initial = (displayName || username || 'U').slice(0, 1).toUpperCase();
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <Toast toast={toast} onHide={() => setToast(null)} />
 
       {/* Top Header */}
-      <View className="bg-[#F1F5F9] border-b border-gray-200/70">
+      <View style={{ backgroundColor: colors.headerBg, borderBottomWidth: 1, borderBottomColor: colors.border }}>
         <View
           style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }}
           className="flex-row items-center justify-between px-4 py-3"
         >
           <TouchableOpacity
             onPress={() => navigation.goBack()}
-            className="w-10 h-10 rounded-2xl bg-white border border-gray-200/80 items-center justify-center"
+            style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Ionicons name="arrow-back" size={20} color="#0F172A" />
+            <Ionicons name="arrow-back" size={20} color={colors.text} />
           </TouchableOpacity>
 
           <View className="flex-row items-center">
-            <Text className="text-base font-extrabold text-slate-900">
+            <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>
               @{username}
             </Text>
             {profile?.verified ? <VerifiedBadge size={15} /> : null}
@@ -186,7 +188,7 @@ export default function UserProfileScreen({ route, navigation }) {
               setRefreshing(true);
               loadUserProfile();
             }}
-            tintColor="#2563EB"
+            tintColor={colors.primary}
           />
         }
         contentContainerStyle={{
@@ -199,9 +201,9 @@ export default function UserProfileScreen({ route, navigation }) {
         <View style={{ width: '100%', maxWidth: 520, gap: 14 }}>
           {/* Hero User Card */}
           <FadeInView delay={30} distance={14}>
-            <View className="bg-white rounded-[28px] overflow-hidden border border-gray-100">
+            <View style={{ backgroundColor: colors.card, borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
               <LinearGradient
-                colors={['#2563EB', '#0EA5E9', '#1D4ED8']}
+                colors={[colors.primary, colors.secondary, colors.deep]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={{ height: 84, width: '100%' }}

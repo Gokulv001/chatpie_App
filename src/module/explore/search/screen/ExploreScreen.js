@@ -23,8 +23,10 @@ import {
   recordExplorePostViewApi,
   searchUsersExploreApi,
 } from '../api/exploreApi';
+import { useAppTheme } from '../../../../utils/theme';
 
 export default function ExploreScreen({ navigation }) {
+  const { colors } = useAppTheme();
   const { width } = useWindowDimensions();
   const containerWidth = Math.min(width, 900);
   const columns = width >= 768 ? 4 : 3;
@@ -138,7 +140,7 @@ export default function ExploreScreen({ navigation }) {
   const isSearching = Boolean(query.trim());
 
   return (
-    <SafeAreaView className="flex-1 bg-white" edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <Toast toast={toast} onHide={() => setToast(null)} />
 
       {/* Search Bar */}
@@ -146,19 +148,35 @@ export default function ExploreScreen({ navigation }) {
         style={{ width: '100%', maxWidth: 900, alignSelf: 'center' }}
         className="px-4 py-3"
       >
-        <View className="flex-row items-center bg-slate-100 rounded-2xl px-3.5 h-11">
-          <Ionicons name="search" size={18} color="#64748B" />
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 16,
+            paddingHorizontal: 14,
+            height: 44,
+          }}
+        >
+          <Ionicons name="search" size={18} color={colors.textMuted} />
           <TextInput
-            className="flex-1 ml-2.5 text-sm text-slate-900"
+            style={{
+              flex: 1,
+              marginLeft: 10,
+              fontSize: 14,
+              color: colors.text,
+              outlineStyle: 'none',
+            }}
             placeholder="Search username, location, or caption..."
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={colors.textMuted}
             value={query}
             onChangeText={handleSearchChange}
-            style={{ outlineStyle: 'none' }}
           />
           {query ? (
             <TouchableOpacity onPress={() => handleSearchChange('')}>
-              <Ionicons name="close-circle" size={18} color="#94A3B8" />
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
             </TouchableOpacity>
           ) : null}
         </View>
@@ -181,29 +199,42 @@ export default function ExploreScreen({ navigation }) {
               <Text className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
                 Accounts
               </Text>
-              <View className="bg-slate-50 rounded-2xl border border-slate-100 overflow-hidden">
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderRadius: 16,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  overflow: 'hidden',
+                }}
+              >
                 {matchedUsers.map((person, idx) => (
                   <TouchableOpacity
                     key={person.id}
                     onPress={() => openUserProfile(person)}
                     activeOpacity={0.75}
-                    className={`flex-row items-center px-3.5 py-2.5 ${
-                      idx < matchedUsers.length - 1 ? 'border-b border-slate-100' : ''
-                    }`}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      paddingHorizontal: 14,
+                      paddingVertical: 10,
+                      borderBottomWidth: idx < matchedUsers.length - 1 ? 1 : 0,
+                      borderBottomColor: colors.borderSoft,
+                    }}
                   >
                     <Avatar uri={getAvatar(person)} size={40} />
                     <View className="ml-3 flex-1">
                       <View className="flex-row items-center">
-                        <Text className="text-sm font-bold text-slate-900">
+                        <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>
                           {person.name}
                         </Text>
                         {person.verified ? <VerifiedBadge size={13} /> : null}
                       </View>
-                      <Text className="text-xs text-slate-500">
+                      <Text style={{ fontSize: 12, color: colors.textMuted }}>
                         @{person.username}
                       </Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={17} color="#94A3B8" />
+                    <Ionicons name="chevron-forward" size={17} color={colors.textMuted} />
                   </TouchableOpacity>
                 ))}
               </View>

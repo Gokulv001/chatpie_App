@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import {
   ScrollView,
   View,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppTheme } from '../../../../utils/theme';
 
 export default function StoriesBar({
   stories = [],
@@ -17,6 +18,7 @@ export default function StoriesBar({
   onPressStory,
   onAddStory,
 }) {
+  const { colors } = useAppTheme();
   const unseenCount = stories.filter((s) => !s.seen && !s.isOwn).length;
   const userAvatar =
     user?.avatar ||
@@ -27,10 +29,18 @@ export default function StoriesBar({
   return (
     <View className="pt-2 pb-3">
       <View className="flex-row items-center justify-between px-4 mb-2.5">
-        <Text className="text-xs font-extrabold uppercase tracking-widest text-gray-500">
+        <Text
+          style={{
+            fontSize: 11,
+            fontWeight: '800',
+            textTransform: 'uppercase',
+            letterSpacing: 1.2,
+            color: colors.textMuted,
+          }}
+        >
           Moments Now
         </Text>
-        <Text className="text-xs font-semibold text-chatpie-primary">
+        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.primary }}>
           {unseenCount > 0 ? `${unseenCount} new` : 'Following only'}
         </Text>
       </View>
@@ -45,17 +55,35 @@ export default function StoriesBar({
           activeOpacity={0.88}
           onPress={onAddStory}
           disabled={addingStory}
-          style={{ width: 104, height: 146 }}
-          className="rounded-3xl overflow-hidden bg-white border border-gray-200 relative"
+          style={{
+            width: 104,
+            height: 146,
+            borderRadius: 24,
+            overflow: 'hidden',
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+          }}
+          className="relative"
         >
           <Image
             source={{ uri: userAvatar }}
-            style={{ width: '100%', height: '65%', backgroundColor: '#F3F4F6' }}
+            style={{ width: '100%', height: '65%', backgroundColor: colors.cardAlt }}
             resizeMode="cover"
           />
-          <View className="flex-1 bg-white items-center justify-end pb-3 px-2 relative">
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: colors.card,
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              paddingBottom: 12,
+              paddingHorizontal: 8,
+            }}
+            className="relative"
+          >
             <LinearGradient
-              colors={['#2563EB', '#0EA5E9']}
+              colors={[colors.primary, colors.secondary]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{
@@ -67,7 +95,7 @@ export default function StoriesBar({
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderWidth: 2.5,
-                borderColor: '#FFFFFF',
+                borderColor: colors.card,
               }}
             >
               {addingStory ? (
@@ -76,7 +104,10 @@ export default function StoriesBar({
                 <Ionicons name="add" size={18} color="#FFFFFF" />
               )}
             </LinearGradient>
-            <Text numberOfLines={1} className="text-gray-900 text-[11px] font-extrabold">
+            <Text
+              numberOfLines={1}
+              style={{ color: colors.text, fontSize: 11, fontWeight: '800' }}
+            >
               Add Moment
             </Text>
           </View>
@@ -125,7 +156,7 @@ export default function StoriesBar({
                     bottom: 0,
                     borderRadius: 24,
                     borderWidth: 2.5,
-                    borderColor: '#2563EB',
+                    borderColor: colors.primary,
                   }}
                 />
               )}

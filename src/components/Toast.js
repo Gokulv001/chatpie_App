@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppTheme } from '../utils/theme';
 
 const VARIANTS = {
   success: {
@@ -21,6 +22,7 @@ const VARIANTS = {
 };
 
 export default function Toast({ toast, onHide, duration = 2600 }) {
+  const { isDark, colors } = useAppTheme();
   const translateY = useRef(new Animated.Value(80)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
@@ -79,7 +81,14 @@ export default function Toast({ toast, onHide, duration = 2600 }) {
         style={{
           transform: [{ translateY }],
           opacity,
-          backgroundColor: variant.bg,
+          backgroundColor:
+            toast.type === 'error'
+              ? variant.bg
+              : isDark
+              ? '#1E293B'
+              : '#0F172A',
+          borderWidth: isDark ? 1 : 0,
+          borderColor: colors.border,
           paddingHorizontal: 16,
           paddingVertical: 11,
           borderRadius: 999,

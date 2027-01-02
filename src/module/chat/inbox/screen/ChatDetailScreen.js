@@ -19,6 +19,7 @@ import Toast from '../../../../components/Toast';
 import TypingBubble from '../../../../components/TypingBubble';
 import { ChatMessagesSkeleton } from '../../../../components/Skeleton';
 import { connectSocket } from '../../../../utils/socketClient';
+import { useAppTheme } from '../../../../utils/theme';
 import { startCallSession } from '../../call/callSession';
 import { downloadPostImage } from '../../../home/feed/utils/downloadPost';
 import {
@@ -55,6 +56,7 @@ const formatLocalTime = (createdAt, fallback = '') => {
 const REACTION_EMOJIS = ['\u2764\uFE0F', '\uD83D\uDE02', '\uD83D\uDC4D', '\uD83D\uDD25', '\uD83D\uDE2E', '\uD83D\uDE22'];
 
 export default function ChatDetailScreen({ route, navigation, user }) {
+  const { colors } = useAppTheme();
   const { conversationId, otherUser } = route.params || {};
   const myUserId = user?.userId || user?.id || '';
 
@@ -74,7 +76,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
-  const [themeColor, setThemeColor] = useState('#2563EB');
+  const [themeColor, setThemeColor] = useState(colors.primary);
   const [isMuted, setIsMuted] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
   const [disappearMode, setDisappearMode] = useState('off');
@@ -591,18 +593,18 @@ export default function ChatDetailScreen({ route, navigation, user }) {
     )}&background=2563EB&color=fff`;
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top', 'bottom']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
       <Toast toast={toast} onHide={() => setToast(null)} />
 
       {/* Instagram-style Header with Voice Call, Video Call & Info/Settings */}
-      <View className="bg-white border-b border-gray-100">
+      <View style={{ backgroundColor: colors.headerBg, borderBottomWidth: 1, borderBottomColor: colors.border }}>
         <View
           style={{ width: '100%', maxWidth: 680, alignSelf: 'center' }}
           className="flex-row items-center justify-between px-3 py-2.5"
         >
           <View className="flex-row items-center flex-1 mr-2">
             <TouchableOpacity onPress={() => navigation.goBack()} className="mr-1.5 p-1">
-              <Ionicons name="arrow-back" size={23} color="#111827" />
+              <Ionicons name="arrow-back" size={23} color={colors.text} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() =>
@@ -615,19 +617,21 @@ export default function ChatDetailScreen({ route, navigation, user }) {
             >
               <Avatar uri={otherAvatar} size={38} online={!isSelfOffline && otherOnline} />
               <View className="ml-2.5 flex-1">
-                <Text numberOfLines={1} className="text-sm font-extrabold text-gray-900">
+                <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>
                   {otherUser?.name || otherUser?.username || 'Chat'}
                 </Text>
                 <Text
-                  className={`text-[11px] font-medium ${
-                    isSelfOffline
-                      ? 'text-gray-400'
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '600',
+                    color: isSelfOffline
+                      ? colors.textMuted
                       : isOtherTyping
-                      ? 'text-chatpie-primary'
+                      ? colors.primary
                       : otherOnline
-                      ? 'text-emerald-600'
-                      : 'text-gray-400'
-                  }`}
+                      ? '#10B981'
+                      : colors.textMuted,
+                  }}
                 >
                   {isSelfOffline
                     ? 'Offline'
@@ -644,21 +648,21 @@ export default function ChatDetailScreen({ route, navigation, user }) {
           <View className="flex-row items-center gap-1">
             <TouchableOpacity
               onPress={() => startCall('audio')}
-              className="w-9 h-9 rounded-full bg-slate-50 items-center justify-center"
+              style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Ionicons name="call-outline" size={19} color="#0F172A" />
+              <Ionicons name="call-outline" size={19} color={colors.text} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => startCall('video')}
-              className="w-9 h-9 rounded-full bg-slate-50 items-center justify-center"
+              style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Ionicons name="videocam-outline" size={20} color="#0F172A" />
+              <Ionicons name="videocam-outline" size={20} color={colors.text} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setSettingsOpen(true)}
-              className="w-9 h-9 rounded-full bg-slate-50 items-center justify-center"
+              style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}
             >
-              <Ionicons name="information-circle-outline" size={21} color="#0F172A" />
+              <Ionicons name="information-circle-outline" size={21} color={colors.text} />
             </TouchableOpacity>
           </View>
         </View>

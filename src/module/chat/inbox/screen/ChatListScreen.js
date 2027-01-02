@@ -21,6 +21,7 @@ import ConnectionLost from '../../../../components/ConnectionLost';
 import { FadeInView, PulseDot } from '../../../../components/Motion';
 import { ChatListSkeleton, UserListSkeleton } from '../../../../components/Skeleton';
 import { connectSocket } from '../../../../utils/socketClient';
+import { useAppTheme } from '../../../../utils/theme';
 import { startCallSession } from '../../call/callSession';
 import {
   fetchConversationsApi,
@@ -30,6 +31,7 @@ import {
 } from '../api/chatApi';
 
 export default function ChatListScreen({ navigation, user, onUnreadCountChange }) {
+  const { colors } = useAppTheme();
   const [conversations, setConversations] = useState([]);
   const [onlineIds, setOnlineIds] = useState(new Set());
   const [query, setQuery] = useState('');
@@ -188,11 +190,11 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
   const totalUnread = conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <Toast toast={toast} onHide={() => setToast(null)} />
 
       {/* Modern Header */}
-      <View className="bg-white border-b border-gray-100">
+      <View style={{ backgroundColor: colors.headerBg, borderBottomWidth: 1, borderBottomColor: colors.border }}>
         <View
           style={{ width: '100%', maxWidth: 680, alignSelf: 'center' }}
           className="flex-row items-center justify-between px-4 py-3"
@@ -200,10 +202,10 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
           <View className="flex-row items-center">
             <Avatar uri={getAvatar(user)} size={36} online />
             <View className="ml-2.5">
-              <Text className="text-lg font-extrabold text-gray-900 leading-5">
+              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text, lineHeight: 20 }}>
                 {user?.username || 'Messages'}
               </Text>
-              <Text className="text-[11px] font-medium text-emerald-600">
+              <Text className="text-[11px] font-medium text-emerald-500">
                 Active now
               </Text>
             </View>
@@ -212,17 +214,33 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
             <TouchableOpacity
               onPress={() => navigation.navigate('ShakeAndChat')}
               activeOpacity={0.85}
-              className="flex-row items-center bg-blue-50 border border-blue-200 px-3 py-2 rounded-full"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: colors.soft,
+                borderWidth: 1,
+                borderColor: colors.primary + '33',
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 999,
+              }}
             >
-              <Ionicons name="shuffle" size={15} color="#2563EB" />
-              <Text className="text-xs font-extrabold text-chatpie-primary ml-1">
+              <Ionicons name="shuffle" size={15} color={colors.primary} />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: colors.primary, marginLeft: 4 }}>
                 Shake
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleOpenNewChat}
               activeOpacity={0.85}
-              className="w-10 h-10 rounded-full bg-gray-900 items-center justify-center"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: colors.primary,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
               <Ionicons name="create-outline" size={19} color="#FFFFFF" />
             </TouchableOpacity>
@@ -239,15 +257,15 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
             activeOpacity={0.9}
             className="mx-4 mt-3 mb-1 rounded-[22px] overflow-hidden"
             style={{
-              shadowColor: '#2563EB',
+              shadowColor: colors.primary,
               shadowOffset: { width: 0, height: 8 },
-              shadowOpacity: 0.22,
+              shadowOpacity: 0.24,
               shadowRadius: 14,
               elevation: 5,
             }}
           >
             <LinearGradient
-              colors={['#2563EB', '#0EA5E9', '#1D4ED8']}
+              colors={[colors.primary, colors.secondary, colors.deep]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{
@@ -281,13 +299,13 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
               </View>
 
               <View className="bg-white px-3.5 py-2 rounded-full flex-row items-center">
-                <Text className="text-chatpie-primary text-xs font-extrabold">
+                <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '800' }}>
                   Try
                 </Text>
                 <Ionicons
                   name="arrow-forward"
                   size={13}
-                  color="#2563EB"
+                  color={colors.primary}
                   style={{ marginLeft: 3 }}
                 />
               </View>
@@ -297,12 +315,23 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
 
         {/* Search Bar */}
         <View className="px-4 pt-3 pb-2">
-          <View className="flex-row items-center bg-white border border-gray-200/80 rounded-full px-4 h-11">
-            <Ionicons name="search" size={17} color="#64748B" />
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+              borderRadius: 999,
+              paddingHorizontal: 16,
+              height: 44,
+            }}
+          >
+            <Ionicons name="search" size={17} color={colors.textMuted} />
             <TextInput
-              className="flex-1 ml-2.5 text-sm text-gray-900"
+              style={{ flex: 1, marginLeft: 10, fontSize: 14, color: colors.text, outlineStyle: 'none' }}
               placeholder="Search chats..."
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={colors.textMuted}
               value={query}
               onChangeText={(text) => {
                 setQuery(text);

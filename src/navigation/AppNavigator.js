@@ -6,6 +6,7 @@ import { getToken, removeToken } from '../api/axiosInstance';
 import { AppLaunchSkeleton } from '../components/Skeleton';
 import { getMeApi, signOutApi } from '../module/auth/signin/api/signinApi';
 import { connectSocket, disconnectSocket } from '../utils/socketClient';
+import { useAppTheme } from '../utils/theme';
 import {
   registerForPushNotifications,
   unregisterPushNotifications,
@@ -46,6 +47,7 @@ const normalizeUser = (userData = {}) => ({
 });
 
 export default function AppNavigator() {
+  const { navTheme, colors } = useAppTheme();
   const [user, setUser] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [activeCall, setActiveCall] = useState(null);
@@ -145,10 +147,17 @@ export default function AppNavigator() {
   }
 
   return (
-    <View style={{ flex: 1 }}>
-      <NavigationContainer ref={navRef}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <NavigationContainer ref={navRef} theme={navTheme}>
         {user ? (
-          <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Navigator
+            screenOptions={{
+              headerShown: false,
+              animation: 'slide_from_right',
+              animationDuration: 240,
+              contentStyle: { backgroundColor: colors.bg },
+            }}
+          >
             <Stack.Screen name="MainTabs">
               {(props) => (
                 <MainTabNavigator

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Dimensions, View } from 'react-native';
+import { useAppTheme } from '../utils/theme';
 
 const TILE_SIZE = (Dimensions.get('window').width - 4) / 3;
 
@@ -9,6 +10,7 @@ export function SkeletonBox({
   borderRadius = 10,
   style,
 }) {
+  const { colors } = useAppTheme();
   const opacity = useRef(new Animated.Value(0.45)).current;
 
   useEffect(() => {
@@ -37,7 +39,7 @@ export function SkeletonBox({
           width,
           height,
           borderRadius,
-          backgroundColor: '#E5E7EB',
+          backgroundColor: colors.skeletonBase,
           opacity,
         },
         style,
@@ -57,8 +59,19 @@ export function StorySkeletonRow() {
 }
 
 export function PostCardSkeleton() {
+  const { colors } = useAppTheme();
   return (
-    <View className="mx-4 mb-4 bg-white rounded-[28px] p-3.5 border border-gray-100">
+    <View
+      style={{
+        marginHorizontal: 16,
+        marginBottom: 16,
+        backgroundColor: colors.card,
+        borderRadius: 28,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: colors.border,
+      }}
+    >
       <View className="flex-row items-center justify-between mb-3">
         <View className="flex-row items-center flex-1">
           <SkeletonBox width={42} height={42} borderRadius={21} />
@@ -108,13 +121,14 @@ export function ExploreGridSkeleton({ count = 12 }) {
 }
 
 export function ProfileSkeleton() {
+  const { colors } = useAppTheme();
   return (
-    <View className="flex-1 bg-[#F1F5F9] px-4 pt-4 items-center">
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16, paddingTop: 16, alignItems: 'center' }}>
       <View style={{ width: '100%', maxWidth: 520, gap: 14 }}>
-        <View className="bg-white rounded-[28px] overflow-hidden border border-gray-100">
+        <View style={{ backgroundColor: colors.card, borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
           <SkeletonBox width="100%" height={84} borderRadius={0} />
           <View className="px-5 pb-5 -mt-12 items-center">
-            <View className="bg-white p-1 rounded-full">
+            <View style={{ backgroundColor: colors.card, padding: 4, borderRadius: 999 }}>
               <SkeletonBox width={90} height={90} borderRadius={45} />
             </View>
             <SkeletonBox width={140} height={18} borderRadius={8} style={{ marginTop: 12 }} />
@@ -139,7 +153,7 @@ export function ProfileSkeleton() {
           </View>
         </View>
 
-        <View className="bg-white rounded-[24px] p-4 border border-gray-100" style={{ gap: 10 }}>
+        <View style={{ backgroundColor: colors.card, borderRadius: 24, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 10 }}>
           <View className="flex-row justify-between items-center">
             <SkeletonBox width={150} height={14} borderRadius={6} />
             <SkeletonBox width={46} height={22} borderRadius={99} />
@@ -147,7 +161,7 @@ export function ProfileSkeleton() {
           <SkeletonBox width="100%" height={10} borderRadius={99} />
         </View>
 
-        <View className="bg-white rounded-[28px] p-4 border border-gray-100">
+        <View style={{ backgroundColor: colors.card, borderRadius: 28, padding: 16, borderWidth: 1, borderColor: colors.border }}>
           <SkeletonBox width="100%" height={44} borderRadius={16} style={{ marginBottom: 16 }} />
           <SkeletonBox width="100%" height={120} borderRadius={20} />
         </View>
@@ -157,9 +171,10 @@ export function ProfileSkeleton() {
 }
 
 export function SettingsSkeleton() {
+  const { colors } = useAppTheme();
   return (
     <View style={{ width: '100%', maxWidth: 520, gap: 16 }}>
-      <View className="bg-white rounded-[24px] p-4 border border-gray-100 flex-row items-center">
+      <View style={{ backgroundColor: colors.card, borderRadius: 24, padding: 16, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center' }}>
         <SkeletonBox width={52} height={52} borderRadius={26} />
         <View className="ml-3.5 flex-1" style={{ gap: 6 }}>
           <SkeletonBox width={120} height={14} borderRadius={6} />
@@ -170,7 +185,7 @@ export function SettingsSkeleton() {
       {[0, 1].map((group) => (
         <View key={group} style={{ gap: 8 }}>
           <SkeletonBox width={110} height={10} borderRadius={5} style={{ marginLeft: 8 }} />
-          <View className="bg-white rounded-[24px] border border-gray-100 p-4" style={{ gap: 16 }}>
+          <View style={{ backgroundColor: colors.card, borderRadius: 24, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 16 }}>
             {[0, 1, 2].map((row) => (
               <View key={row} className="flex-row items-center justify-between">
                 <View className="flex-row items-center flex-1">
@@ -191,8 +206,9 @@ export function SettingsSkeleton() {
 }
 
 export function AppLaunchSkeleton() {
+  const { colors } = useAppTheme();
   return (
-    <View className="flex-1 bg-[#F1F5F9] items-center justify-center px-8">
+    <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 }}>
       <SkeletonBox width={68} height={68} borderRadius={20} style={{ marginBottom: 16 }} />
       <SkeletonBox width={120} height={22} borderRadius={8} style={{ marginBottom: 10 }} />
       <SkeletonBox width={190} height={12} borderRadius={6} />
@@ -201,12 +217,13 @@ export function AppLaunchSkeleton() {
 }
 
 export function NotificationsSkeleton() {
+  const { colors } = useAppTheme();
   return (
     <View style={{ width: '100%', maxWidth: 520, gap: 14 }}>
       {[0, 1].map((group) => (
         <View key={group} style={{ gap: 8 }}>
           <SkeletonBox width={90} height={12} borderRadius={6} style={{ marginLeft: 8 }} />
-          <View className="bg-white rounded-[24px] border border-gray-100 p-4" style={{ gap: 16 }}>
+          <View style={{ backgroundColor: colors.card, borderRadius: 24, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 16 }}>
             {[0, 1, 2].map((row) => (
               <View key={row} className="flex-row items-center justify-between">
                 <View className="flex-row items-center flex-1">
@@ -227,10 +244,11 @@ export function NotificationsSkeleton() {
 }
 
 export function ChatListSkeleton() {
+  const { colors } = useAppTheme();
   return (
     <View className="px-4 pt-3" style={{ gap: 14 }}>
       {[0, 1, 2, 3, 4].map((i) => (
-        <View key={i} className="flex-row items-center bg-white rounded-2xl p-3 border border-gray-100">
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: colors.border }}>
           <SkeletonBox width={52} height={52} borderRadius={26} />
           <View className="ml-3 flex-1" style={{ gap: 6 }}>
             <SkeletonBox width="45%" height={13} borderRadius={6} />
