@@ -528,11 +528,11 @@ export default function CreatePostScreen({ navigation, user }) {
         <View style={{ width: '100%', maxWidth: 520, gap: 14 }}>
           {/* LIVE FEED CARD PREVIEW MODE */}
           {previewMode && selectedImage ? (
-            <View className="bg-white rounded-[28px] p-3.5 border border-gray-100">
+            <View className="bg-white dark:bg-[#111827] rounded-[28px] p-3.5 border border-gray-100 dark:border-slate-800">
               <View className="flex-row items-center mb-3">
                 <Avatar uri={avatarUri} size={38} />
                 <View className="ml-2.5 flex-1">
-                  <Text className="text-sm font-extrabold text-slate-900">
+                  <Text className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                     {user?.fullName || user?.username || 'You'}
                   </Text>
                   <Text className="text-[11px] text-slate-400">
@@ -543,14 +543,14 @@ export default function CreatePostScreen({ navigation, user }) {
               </View>
 
               {caption ? (
-                <Text className="text-sm text-slate-800 leading-5 mb-2.5">
+                <Text className="text-sm text-slate-800 dark:text-slate-100 leading-5 mb-2.5">
                   {caption}
                 </Text>
               ) : null}
 
               <View
                 style={{ aspectRatio: activeAspect.ratio }}
-                className="w-full rounded-2xl overflow-hidden bg-slate-100 relative"
+                className="w-full rounded-2xl overflow-hidden bg-slate-100 dark:bg-[#1E293B] relative"
               >
                 <Image
                   source={{ uri: selectedImage }}
@@ -591,7 +591,7 @@ export default function CreatePostScreen({ navigation, user }) {
                   <View className="flex-row items-center gap-1">
                     <Ionicons name="heart-outline" size={21} color="#334155" />
                     {!hideLikes ? (
-                      <Text className="text-xs font-bold text-slate-500">0</Text>
+                      <Text className="text-xs font-bold text-slate-500 dark:text-slate-400">0</Text>
                     ) : null}
                   </View>
                   <Ionicons name="chatbubble-outline" size={19} color={allowComments ? '#334155' : '#CBD5E1'} />
@@ -606,12 +606,12 @@ export default function CreatePostScreen({ navigation, user }) {
           ) : (
             <>
               {/* PHOTO STUDIO CARD */}
-              <View className="bg-white rounded-[28px] overflow-hidden border border-gray-100">
+              <View className="bg-white dark:bg-[#111827] rounded-[28px] overflow-hidden border border-gray-100 dark:border-slate-800">
                 {selectedImage ? (
                   <View>
                     <View
                       style={{ width: '100%', aspectRatio: activeAspect.ratio }}
-                      className="bg-slate-100 relative"
+                      className="bg-slate-100 dark:bg-[#1E293B] relative"
                     >
                       <Image
                         source={{ uri: selectedImage }}
@@ -664,8 +664,8 @@ export default function CreatePostScreen({ navigation, user }) {
                     </View>
 
                     {/* Aspect Ratio Switcher */}
-                    <View className="flex-row items-center justify-between px-4 py-3 border-b border-gray-100">
-                      <Text className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+                    <View className="flex-row items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-slate-800">
+                      <Text className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                         Frame
                       </Text>
                       <View className="flex-row gap-1.5">
@@ -676,12 +676,12 @@ export default function CreatePostScreen({ navigation, user }) {
                               key={a.key}
                               onPress={() => setAspectKey(a.key)}
                               className={`px-3 py-1 rounded-full ${
-                                active ? 'bg-chatpie-primary' : 'bg-slate-100'
+                                active ? 'bg-chatpie-primary' : 'bg-slate-100 dark:bg-[#1E293B]'
                               }`}
                             >
                               <Text
                                 className={`text-[11px] font-bold ${
-                                  active ? 'text-white' : 'text-slate-600'
+                                  active ? 'text-white' : 'text-slate-600 dark:text-slate-300'
                                 }`}
                               >
                                 {a.key}
@@ -731,7 +731,7 @@ export default function CreatePostScreen({ navigation, user }) {
                               </View>
                               <Text
                                 className={`text-[10px] mt-1 font-bold ${
-                                  active ? 'text-chatpie-primary' : 'text-slate-500'
+                                  active ? 'text-chatpie-primary' : 'text-slate-500 dark:text-slate-400'
                                 }`}
                               >
                                 {f.label}
@@ -842,14 +842,14 @@ export default function CreatePostScreen({ navigation, user }) {
                     </TouchableOpacity>
 
                     {/* Instagram-style Recents Toolbar */}
-                    <View className="flex-row items-center justify-between px-4 py-3 bg-white border-t border-gray-100">
+                    <View className="flex-row items-center justify-between px-4 py-3 bg-white dark:bg-[#111827] border-t border-gray-100 dark:border-slate-800">
                       <TouchableOpacity
                         onPress={handlePickGallery}
                         disabled={picking}
                         activeOpacity={0.8}
                         className="flex-row items-center"
                       >
-                        <Text className="text-sm font-extrabold text-slate-900">
+                        <Text className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                           Recents
                         </Text>
                         <Ionicons
@@ -865,10 +865,10 @@ export default function CreatePostScreen({ navigation, user }) {
                           onPress={handlePickGallery}
                           disabled={picking}
                           activeOpacity={0.82}
-                          className="h-9 px-3.5 rounded-full bg-slate-100 border border-slate-200 flex-row items-center justify-center"
+                          className="h-9 px-3.5 rounded-full bg-slate-100 dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 flex-row items-center justify-center"
                         >
                           <Ionicons name="copy-outline" size={15} color="#0F172A" />
-                          <Text className="text-[11px] font-bold text-slate-800 ml-1.5">
+                          <Text className="text-[11px] font-bold text-slate-800 dark:text-slate-100 ml-1.5">
                             Gallery
                           </Text>
                         </TouchableOpacity>
@@ -888,9 +888,9 @@ export default function CreatePostScreen({ navigation, user }) {
               </View>
 
               {/* CAPTION STUDIO CARD */}
-              <View className="bg-white rounded-[28px] p-4 border border-gray-100">
+              <View className="bg-white dark:bg-[#111827] rounded-[28px] p-4 border border-gray-100 dark:border-slate-800">
                 <View className="flex-row items-center justify-between mb-2">
-                  <Text className="text-xs font-extrabold text-slate-900">
+                  <Text className="text-xs font-extrabold text-slate-900 dark:text-slate-50">
                     Caption
                   </Text>
                   <Text className="text-[11px] font-semibold text-slate-400">
@@ -912,7 +912,7 @@ export default function CreatePostScreen({ navigation, user }) {
                     <TouchableOpacity
                       key={em}
                       onPress={() => appendToCaption(em)}
-                      className="w-9 h-9 rounded-full bg-slate-50 border border-slate-200/80 items-center justify-center"
+                      className="w-9 h-9 rounded-full bg-slate-50 dark:bg-[#1E293B] border border-slate-200/80 dark:border-slate-700 items-center justify-center"
                     >
                       <Text className="text-base">{em}</Text>
                     </TouchableOpacity>
@@ -929,7 +929,7 @@ export default function CreatePostScreen({ navigation, user }) {
                     <TouchableOpacity
                       key={tag}
                       onPress={() => appendToCaption(tag)}
-                      className="bg-blue-50 border border-blue-100 px-3 py-1 rounded-full"
+                      className="bg-blue-50 dark:bg-[#1E293B] border border-blue-100 dark:border-slate-700 px-3 py-1 rounded-full"
                     >
                       <Text className="text-[11px] font-bold text-chatpie-primary">
                         {tag}
@@ -940,8 +940,8 @@ export default function CreatePostScreen({ navigation, user }) {
               </View>
 
               {/* LOCATION CARD */}
-              <View className="bg-white rounded-[28px] p-4 border border-gray-100">
-                <Text className="text-xs font-extrabold text-slate-900 mb-2">
+              <View className="bg-white dark:bg-[#111827] rounded-[28px] p-4 border border-gray-100 dark:border-slate-800">
+                <Text className="text-xs font-extrabold text-slate-900 dark:text-slate-50 mb-2">
                   Add Location
                 </Text>
                 <FloatingInput
@@ -963,7 +963,7 @@ export default function CreatePostScreen({ navigation, user }) {
                         className={`px-3 py-1.5 rounded-full flex-row items-center border ${
                           active
                             ? 'bg-chatpie-primary border-chatpie-primary'
-                            : 'bg-slate-50 border-slate-200'
+                            : 'bg-slate-50 dark:bg-[#1E293B] border-slate-200 dark:border-slate-700'
                         }`}
                       >
                         <Ionicons
@@ -973,7 +973,7 @@ export default function CreatePostScreen({ navigation, user }) {
                         />
                         <Text
                           className={`text-[11px] font-bold ml-1 ${
-                            active ? 'text-white' : 'text-slate-600'
+                            active ? 'text-white' : 'text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           {loc}
@@ -985,7 +985,7 @@ export default function CreatePostScreen({ navigation, user }) {
               </View>
 
               {/* TAMIL TRENDING AUDIO CARD */}
-              <View className="bg-white rounded-[28px] p-4 border border-gray-100">
+              <View className="bg-white dark:bg-[#111827] rounded-[28px] p-4 border border-gray-100 dark:border-slate-800">
                 <TouchableOpacity
                   onPress={openAudioModal}
                   activeOpacity={0.85}
@@ -1008,7 +1008,7 @@ export default function CreatePostScreen({ navigation, user }) {
                     <View className="flex-1">
                       <Text
                         numberOfLines={1}
-                        className="text-sm font-extrabold text-slate-900"
+                        className="text-sm font-extrabold text-slate-900 dark:text-slate-50"
                       >
                         {selectedAudio ? selectedAudio.title : 'Add Audio'}
                       </Text>
@@ -1026,7 +1026,7 @@ export default function CreatePostScreen({ navigation, user }) {
                   {selectedAudio ? (
                     <TouchableOpacity
                       onPress={() => setSelectedAudio(null)}
-                      className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
+                      className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#1E293B] items-center justify-center"
                     >
                       <Ionicons name="close" size={16} color="#475569" />
                     </TouchableOpacity>
@@ -1037,14 +1037,14 @@ export default function CreatePostScreen({ navigation, user }) {
               </View>
 
               {/* OPTIONS CARD */}
-              <View className="bg-white rounded-[28px] p-4 border border-gray-100 gap-3">
+              <View className="bg-white dark:bg-[#111827] rounded-[28px] p-4 border border-gray-100 dark:border-slate-800 gap-3">
                 <View className="flex-row items-center justify-between">
                   <View className="flex-row items-center flex-1 mr-3">
                     <View className="w-9 h-9 rounded-xl bg-rose-50 items-center justify-center mr-3">
                       <Ionicons name="heart-dislike-outline" size={18} color="#E11D48" />
                     </View>
                     <View>
-                      <Text className="text-sm font-bold text-slate-900">
+                      <Text className="text-sm font-bold text-slate-900 dark:text-slate-50">
                         Hide like count
                       </Text>
                       <Text className="text-[11px] text-slate-400">
@@ -1059,15 +1059,15 @@ export default function CreatePostScreen({ navigation, user }) {
                   />
                 </View>
 
-                <View className="h-px bg-gray-100" />
+                <View className="h-px bg-gray-100 dark:bg-[#1E293B]" />
 
                 <View className="flex-row items-center justify-between">
                   <View className="flex-row items-center flex-1 mr-3">
-                    <View className="w-9 h-9 rounded-xl bg-blue-50 items-center justify-center mr-3">
+                    <View className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-[#1E293B] items-center justify-center mr-3">
                       <Ionicons name="chatbubble-outline" size={18} color="#2563EB" />
                     </View>
                     <View>
-                      <Text className="text-sm font-bold text-slate-900">
+                      <Text className="text-sm font-bold text-slate-900 dark:text-slate-50">
                         Turn off commenting
                       </Text>
                       <Text className="text-[11px] text-slate-400">
@@ -1082,7 +1082,7 @@ export default function CreatePostScreen({ navigation, user }) {
                   />
                 </View>
 
-                <View className="h-px bg-gray-100" />
+                <View className="h-px bg-gray-100 dark:bg-[#1E293B]" />
 
                 <View className="flex-row items-center justify-between">
                   <View className="flex-row items-center flex-1 mr-3">
@@ -1090,7 +1090,7 @@ export default function CreatePostScreen({ navigation, user }) {
                       <Ionicons name="eye-off-outline" size={18} color="#4F46E5" />
                     </View>
                     <View>
-                      <Text className="text-sm font-bold text-slate-900">
+                      <Text className="text-sm font-bold text-slate-900 dark:text-slate-50">
                         Hide share &amp; view count
                       </Text>
                       <Text className="text-[11px] text-slate-400">
@@ -1105,7 +1105,7 @@ export default function CreatePostScreen({ navigation, user }) {
                   />
                 </View>
 
-                <View className="h-px bg-gray-100" />
+                <View className="h-px bg-gray-100 dark:bg-[#1E293B]" />
 
                 <View className="flex-row items-center justify-between">
                   <View className="flex-row items-center flex-1 mr-3">
@@ -1113,7 +1113,7 @@ export default function CreatePostScreen({ navigation, user }) {
                       <Ionicons name="sparkles-outline" size={18} color="#0EA5E9" />
                     </View>
                     <View>
-                      <Text className="text-sm font-bold text-slate-900">
+                      <Text className="text-sm font-bold text-slate-900 dark:text-slate-50">
                         Also share to Moments
                       </Text>
                       <Text className="text-[11px] text-slate-400">
@@ -1145,19 +1145,19 @@ export default function CreatePostScreen({ navigation, user }) {
           activeOpacity={1}
           onPress={closeAudioModal}
         />
-        <View className="bg-white rounded-t-3xl max-h-[80%] min-h-[55%] px-4 pt-3 pb-5">
+        <View className="bg-white dark:bg-[#111827] rounded-t-3xl max-h-[80%] min-h-[55%] px-4 pt-3 pb-5">
           <View className="items-center mb-3">
             <View className="w-10 h-1 rounded-full bg-gray-300" />
           </View>
 
           <View className="flex-row items-center justify-between mb-3">
             <TouchableOpacity onPress={closeAudioModal} className="px-2 py-1">
-              <Text className="text-xs font-bold text-slate-500">Cancel</Text>
+              <Text className="text-xs font-bold text-slate-500 dark:text-slate-400">Cancel</Text>
             </TouchableOpacity>
 
             <View className="flex-row items-center">
               <Ionicons name="trending-up" size={17} color="#2563EB" />
-              <Text className="text-sm font-extrabold text-slate-900 ml-1.5">
+              <Text className="text-sm font-extrabold text-slate-900 dark:text-slate-50 ml-1.5">
                 Tamil Trending Audio
               </Text>
             </View>
@@ -1166,7 +1166,7 @@ export default function CreatePostScreen({ navigation, user }) {
               onPress={handleConfirmAudio}
               disabled={!draftAudio}
               className={`px-3.5 py-1.5 rounded-full ${
-                draftAudio ? 'bg-chatpie-primary' : 'bg-slate-200'
+                draftAudio ? 'bg-chatpie-primary' : 'bg-slate-200 dark:bg-[#334155]'
               }`}
             >
               <Text
@@ -1179,10 +1179,10 @@ export default function CreatePostScreen({ navigation, user }) {
             </TouchableOpacity>
           </View>
 
-          <View className="flex-row items-center bg-slate-100 rounded-full px-3.5 h-10 mb-3">
+          <View className="flex-row items-center bg-slate-100 dark:bg-[#1E293B] rounded-full px-3.5 h-10 mb-3">
             <Ionicons name="search" size={16} color="#64748B" />
             <TextInput
-              className="flex-1 ml-2 text-sm text-slate-900"
+              className="flex-1 ml-2 text-sm text-slate-900 dark:text-slate-50"
               placeholder="Search any Tamil or trending song..."
               placeholderTextColor="#94A3B8"
               value={audioQuery}
@@ -1223,7 +1223,7 @@ export default function CreatePostScreen({ navigation, user }) {
                   onPress={() => handleSelectAndPlayAudio(item)}
                   activeOpacity={0.82}
                   className={`flex-row items-center py-3 px-2.5 rounded-2xl mb-1 ${
-                    isSelected ? 'bg-blue-50 border border-blue-200' : ''
+                    isSelected ? 'bg-blue-50 dark:bg-[#1E293B] border border-blue-200 dark:border-blue-900' : ''
                   }`}
                 >
                   {artUri ? (
@@ -1272,12 +1272,12 @@ export default function CreatePostScreen({ navigation, user }) {
                     <View className="flex-row items-center">
                       <Text
                         numberOfLines={1}
-                        className="text-sm font-extrabold text-slate-900 shrink"
+                        className="text-sm font-extrabold text-slate-900 dark:text-slate-50 shrink"
                       >
                         {item.title}
                       </Text>
                       {item.tag ? (
-                        <View className="ml-2 bg-blue-50 px-2 py-0.5 rounded-full">
+                        <View className="ml-2 bg-blue-50 dark:bg-[#1E293B] px-2 py-0.5 rounded-full">
                           <Text className="text-[9px] font-extrabold text-chatpie-primary">
                             {item.tag}
                           </Text>
@@ -1286,7 +1286,7 @@ export default function CreatePostScreen({ navigation, user }) {
                     </View>
                     <Text
                       numberOfLines={1}
-                      className="text-xs text-slate-500 mt-0.5"
+                      className="text-xs text-slate-500 dark:text-slate-400 mt-0.5"
                     >
                       {item.artist} {'\u00B7'} {item.duration}
                     </Text>
@@ -1315,7 +1315,7 @@ export default function CreatePostScreen({ navigation, user }) {
 
           {/* Bottom Mini Selected Song Preview Bar */}
           {draftAudio ? (
-            <View className="mt-2 pt-3 border-t border-gray-100 flex-row items-center justify-between">
+            <View className="mt-2 pt-3 border-t border-gray-100 dark:border-slate-800 flex-row items-center justify-between">
               <View className="flex-row items-center flex-1 mr-3">
                 <Ionicons
                   name={playingId === draftAudio.id ? 'volume-high' : 'musical-notes'}
@@ -1325,13 +1325,13 @@ export default function CreatePostScreen({ navigation, user }) {
                 <View className="ml-2 flex-1">
                   <Text
                     numberOfLines={1}
-                    className="text-xs font-extrabold text-slate-900"
+                    className="text-xs font-extrabold text-slate-900 dark:text-slate-50"
                   >
                     {draftAudio.title}
                   </Text>
                   <Text
                     numberOfLines={1}
-                    className="text-[10px] text-slate-500"
+                    className="text-[10px] text-slate-500 dark:text-slate-400"
                   >
                     {playingId === draftAudio.id
                       ? 'Preview playing · Tap Done to add'

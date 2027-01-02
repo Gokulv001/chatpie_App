@@ -1,10 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Image, View } from 'react-native';
+import { useAppTheme } from '../utils/theme';
 
 /**
  * Instagram-style animated 3-dot typing indicator bubble shown inside the chat box.
  */
-export default function TypingBubble({ avatarUri = '', color = '#64748B' }) {
+export default function TypingBubble({ avatarUri = '', color }) {
+  const { isDark, colors } = useAppTheme();
+  const dotColor = color || colors.textMuted;
   const dot1 = useRef(new Animated.Value(0)).current;
   const dot2 = useRef(new Animated.Value(0)).current;
   const dot3 = useRef(new Animated.Value(0)).current;
@@ -45,7 +48,7 @@ export default function TypingBubble({ avatarUri = '', color = '#64748B' }) {
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: color,
+    backgroundColor: dotColor,
     marginHorizontal: 2.5,
     opacity: anim.interpolate({
       inputRange: [-5, 0],
@@ -64,16 +67,24 @@ export default function TypingBubble({ avatarUri = '', color = '#64748B' }) {
             height: 24,
             borderRadius: 12,
             marginRight: 7,
-            backgroundColor: '#E2E8F0',
+            backgroundColor: colors.cardAlt,
           }}
         />
       ) : null}
       <View
-        className="flex-row items-center bg-white border border-gray-100 rounded-2xl rounded-bl-sm px-3.5 py-3"
         style={{
-          shadowColor: '#0F172A',
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: colors.card,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: 16,
+          borderBottomLeftRadius: 4,
+          paddingHorizontal: 14,
+          paddingVertical: 12,
+          shadowColor: '#000000',
           shadowOffset: { width: 0, height: 1 },
-          shadowOpacity: 0.04,
+          shadowOpacity: isDark ? 0.25 : 0.04,
           shadowRadius: 4,
           elevation: 1,
         }}

@@ -313,7 +313,7 @@ export default function ExploreScreen({ navigation }) {
           ) : matchedUsers.length === 0 ? (
             <View className="items-center justify-center py-20 px-6">
               <Ionicons name="search-outline" size={42} color="#CBD5E1" />
-              <Text className="text-slate-700 font-bold text-sm mt-3">
+              <Text className="text-slate-700 dark:text-slate-200 font-bold text-sm mt-3">
                 {isSearching ? 'No matching users or posts' : 'No public posts found'}
               </Text>
               <Text className="text-slate-400 text-xs mt-1 text-center">
@@ -339,7 +339,7 @@ export default function ExploreScreen({ navigation }) {
           onPress={() => setSelectedItem(null)}
         >
           {selectedItem ? (
-            <View className="bg-white rounded-3xl overflow-hidden w-full max-w-sm">
+            <View className="bg-white dark:bg-[#111827] rounded-3xl overflow-hidden w-full max-w-sm">
               <View className="flex-row items-center justify-between px-4 py-3">
                 <TouchableOpacity
                   activeOpacity={0.75}
@@ -348,7 +348,7 @@ export default function ExploreScreen({ navigation }) {
                 >
                   <Avatar uri={getAvatar(selectedItem.user)} size={34} />
                   <View className="ml-2.5">
-                    <Text className="text-sm font-bold text-slate-900">
+                    <Text className="text-sm font-bold text-slate-900 dark:text-slate-50">
                       {selectedItem.user?.name || selectedItem.user?.username}
                     </Text>
                     <Text className="text-[11px] text-slate-400">
@@ -368,20 +368,20 @@ export default function ExploreScreen({ navigation }) {
               />
               <View className="px-4 py-3">
                 {selectedItem.caption ? (
-                  <Text numberOfLines={2} className="text-sm text-slate-800 mb-2.5">
+                  <Text numberOfLines={2} className="text-sm text-slate-800 dark:text-slate-100 mb-2.5">
                     {selectedItem.caption}
                   </Text>
                 ) : null}
                 <View className="flex-row items-center gap-2.5">
-                  <View className="flex-row items-center bg-blue-50 px-3 py-1 rounded-full">
+                  <View className="flex-row items-center bg-blue-50 dark:bg-[#1E293B] px-3 py-1 rounded-full">
                     <Ionicons name="heart" size={14} color="#2563EB" />
                     <Text className="ml-1 text-xs font-bold text-chatpie-primary">
                       {selectedItem.likes || 0}
                     </Text>
                   </View>
-                  <View className="flex-row items-center bg-slate-100 px-3 py-1 rounded-full">
+                  <View className="flex-row items-center bg-slate-100 dark:bg-[#1E293B] px-3 py-1 rounded-full">
                     <Ionicons name="eye-outline" size={14} color="#475569" />
-                    <Text className="ml-1 text-xs font-bold text-slate-700">
+                    <Text className="ml-1 text-xs font-bold text-slate-700 dark:text-slate-200">
                       {selectedItem.viewsCount || 0} views
                     </Text>
                   </View>

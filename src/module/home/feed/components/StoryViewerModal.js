@@ -254,7 +254,7 @@ export default function StoryViewerModal({ story, visible, onClose, onStoryDelet
           {/* Top Progress + User Header */}
           <View className="px-4 pt-3">
             <View className="h-0.5 bg-white/35 rounded-full overflow-hidden mb-3">
-              <View className="h-full w-3/4 bg-white rounded-full" />
+              <View className="h-full w-3/4 bg-white dark:bg-[#111827] rounded-full" />
             </View>
             <View className="flex-row items-center justify-between">
               <View className="flex-row items-center">
@@ -388,22 +388,22 @@ export default function StoryViewerModal({ story, visible, onClose, onStoryDelet
         {/* Owner Delete Confirm Overlay */}
         {confirmDelete ? (
           <View className="absolute inset-0 bg-black/70 items-center justify-center p-6">
-            <View className="w-full max-w-[320px] bg-white rounded-3xl p-5 items-center">
-              <View className="w-12 h-12 rounded-2xl bg-red-50 items-center justify-center mb-3">
+            <View className="w-full max-w-[320px] bg-white dark:bg-[#111827] rounded-3xl p-5 items-center">
+              <View className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/40 items-center justify-center mb-3">
                 <Ionicons name="trash-outline" size={24} color="#EF4444" />
               </View>
-              <Text className="text-base font-extrabold text-slate-900">
+              <Text className="text-base font-extrabold text-slate-900 dark:text-slate-50">
                 Delete this moment?
               </Text>
-              <Text className="text-xs text-slate-500 text-center mt-1">
+              <Text className="text-xs text-slate-500 dark:text-slate-400 text-center mt-1">
                 All views, likes, and replies on this story will be removed.
               </Text>
               <View className="flex-row gap-2.5 w-full mt-5">
                 <TouchableOpacity
                   onPress={() => setConfirmDelete(false)}
-                  className="flex-1 bg-slate-100 rounded-full py-2.5 items-center"
+                  className="flex-1 bg-slate-100 dark:bg-[#1E293B] rounded-full py-2.5 items-center"
                 >
-                  <Text className="text-xs font-bold text-slate-700">Cancel</Text>
+                  <Text className="text-xs font-bold text-slate-700 dark:text-slate-200">Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={handleDeleteStory}
@@ -433,18 +433,18 @@ export default function StoryViewerModal({ story, visible, onClose, onStoryDelet
             activeOpacity={1}
             onPress={() => setInsightsOpen(false)}
           />
-          <View className="bg-white rounded-t-3xl max-h-[68%] min-h-[45%] px-4 pt-3 pb-6">
+          <View className="bg-white dark:bg-[#111827] rounded-t-3xl max-h-[68%] min-h-[45%] px-4 pt-3 pb-6">
             <View className="items-center mb-2.5">
               <View className="w-10 h-1 rounded-full bg-gray-300" />
             </View>
 
             <View className="flex-row items-center justify-between mb-3">
-              <Text className="text-sm font-extrabold text-slate-900">
+              <Text className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                 Moment Activity
               </Text>
               <TouchableOpacity
                 onPress={() => setInsightsOpen(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
+                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#1E293B] items-center justify-center"
               >
                 <Ionicons name="close" size={18} color="#0F172A" />
               </TouchableOpacity>
@@ -457,7 +457,7 @@ export default function StoryViewerModal({ story, visible, onClose, onStoryDelet
                 className={`flex-1 py-2.5 rounded-2xl flex-row items-center justify-center border ${
                   insightsTab === 'viewers'
                     ? 'bg-chatpie-primary border-chatpie-primary'
-                    : 'bg-slate-50 border-slate-200'
+                    : 'bg-slate-50 dark:bg-[#1E293B] border-slate-200 dark:border-slate-700'
                 }`}
               >
                 <Ionicons
@@ -467,7 +467,7 @@ export default function StoryViewerModal({ story, visible, onClose, onStoryDelet
                 />
                 <Text
                   className={`text-xs font-extrabold ml-1.5 ${
-                    insightsTab === 'viewers' ? 'text-white' : 'text-slate-700'
+                    insightsTab === 'viewers' ? 'text-white' : 'text-slate-700 dark:text-slate-200'
                   }`}
                 >
                   Viewers ({insights?.viewers?.length ?? viewsCount})
@@ -479,7 +479,7 @@ export default function StoryViewerModal({ story, visible, onClose, onStoryDelet
                 className={`flex-1 py-2.5 rounded-2xl flex-row items-center justify-center border ${
                   insightsTab === 'comments'
                     ? 'bg-chatpie-primary border-chatpie-primary'
-                    : 'bg-slate-50 border-slate-200'
+                    : 'bg-slate-50 dark:bg-[#1E293B] border-slate-200 dark:border-slate-700'
                 }`}
               >
                 <Ionicons
@@ -489,7 +489,7 @@ export default function StoryViewerModal({ story, visible, onClose, onStoryDelet
                 />
                 <Text
                   className={`text-xs font-extrabold ml-1.5 ${
-                    insightsTab === 'comments' ? 'text-white' : 'text-slate-700'
+                    insightsTab === 'comments' ? 'text-white' : 'text-slate-700 dark:text-slate-200'
                   }`}
                 >
                   Replies ({insights?.comments?.length ?? commentsCount})
@@ -528,24 +528,24 @@ export default function StoryViewerModal({ story, visible, onClose, onStoryDelet
                   </View>
                 }
                 renderItem={({ item }) => (
-                  <View className="flex-row items-center py-2.5 border-b border-gray-100">
+                  <View className="flex-row items-center py-2.5 border-b border-gray-100 dark:border-slate-800">
                     <Avatar uri={getAvatar(item)} size={40} />
                     <View className="ml-3 flex-1">
                       <View className="flex-row items-center">
-                        <Text className="text-sm font-bold text-slate-900">
+                        <Text className="text-sm font-bold text-slate-900 dark:text-slate-50">
                           {item.name || item.username}
                         </Text>
                         {item.verified ? <VerifiedBadge size={13} /> : null}
                       </View>
                       {insightsTab === 'comments' ? (
-                        <Text className="text-xs text-slate-600 mt-0.5">
+                        <Text className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                           {item.text}{' '}
                           <Text className="text-slate-400">
                             {'\u00B7'} {item.time}
                           </Text>
                         </Text>
                       ) : (
-                        <Text className="text-xs text-slate-500">
+                        <Text className="text-xs text-slate-500 dark:text-slate-400">
                           @{item.username}
                         </Text>
                       )}

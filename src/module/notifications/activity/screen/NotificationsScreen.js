@@ -317,12 +317,12 @@ export default function NotificationsScreen({ navigation }) {
         ) : notifications.length === 0 ? (
           <View
             style={{ width: '100%', maxWidth: 520 }}
-            className="bg-white rounded-[28px] p-12 items-center border border-gray-100 mt-2"
+            className="bg-white dark:bg-[#111827] rounded-[28px] p-12 items-center border border-gray-100 dark:border-slate-800 mt-2"
           >
-            <View className="w-16 h-16 rounded-2xl bg-gray-100 items-center justify-center mb-3">
+            <View className="w-16 h-16 rounded-2xl bg-gray-100 dark:bg-[#1E293B] items-center justify-center mb-3">
               <Ionicons name="notifications-outline" size={30} color="#9CA3AF" />
             </View>
-            <Text className="text-base font-extrabold text-gray-800">
+            <Text className="text-base font-extrabold text-gray-800 dark:text-slate-100">
               No notifications yet
             </Text>
             <Text className="text-xs text-gray-400 text-center mt-1 leading-4 max-w-[240px]">
@@ -339,7 +339,7 @@ export default function NotificationsScreen({ navigation }) {
                   <Text className="text-[11px] font-extrabold uppercase tracking-wider text-gray-400 px-2 mb-2">
                     {group}
                   </Text>
-                  <View className="bg-white rounded-[24px] border border-gray-100 overflow-hidden">
+                  <View className="bg-white dark:bg-[#111827] rounded-[24px] border border-gray-100 dark:border-slate-800 overflow-hidden">
                     {groupItems.map((item, idx) =>
                       renderItem(item, idx === groupItems.length - 1)
                     )}

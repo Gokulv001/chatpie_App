@@ -1,8 +1,21 @@
 import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DefaultTheme, DarkTheme } from '@react-navigation/native';
+import { colorScheme } from 'react-native-css-interop';
 
 const THEME_STORAGE_KEY = 'chatpie_theme_prefs';
+
+const applyNativeWindScheme = (mode) => {
+  const isDark = mode === 'dark';
+  try {
+    colorScheme?.set?.(isDark ? 'dark' : 'light');
+  } catch {}
+  try {
+    if (typeof document !== 'undefined' && document.documentElement?.classList) {
+      document.documentElement.classList.toggle('dark', isDark);
+    }
+  } catch {}
+};
 
 export const ACCENT_THEMES = {
   royal: {
@@ -140,6 +153,7 @@ export async function hydrateTheme() {
   } catch {
     currentState = { ...currentState, hydrated: true };
   }
+  applyNativeWindScheme(currentState.mode);
   emit();
   return currentState;
 }
@@ -148,6 +162,7 @@ export function setThemeMode(mode) {
   const next = mode === 'dark' ? 'dark' : 'light';
   if (currentState.mode === next) return;
   currentState = { ...currentState, mode: next };
+  applyNativeWindScheme(next);
   emit();
   persist();
 }

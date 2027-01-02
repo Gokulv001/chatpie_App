@@ -298,7 +298,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                 </View>
               </View>
 
-              <View className="bg-white px-3.5 py-2 rounded-full flex-row items-center">
+              <View className="bg-white dark:bg-[#111827] px-3.5 py-2 rounded-full flex-row items-center">
                 <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '800' }}>
                   Try
                 </Text>
@@ -376,7 +376,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                   </View>
                   <Text
                     numberOfLines={1}
-                    className="text-[11px] font-semibold text-gray-700 mt-1"
+                    className="text-[11px] font-semibold text-gray-700 dark:text-slate-200 mt-1"
                   >
                     {(c.user?.name || c.user?.username || '').split(' ')[0]}
                   </Text>
@@ -389,11 +389,11 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
         {/* Section Header: Messages + Unread Filter */}
         <View className="flex-row items-center justify-between px-4 pt-2 pb-1.5">
           <View className="flex-row items-center">
-            <Text className="text-sm font-extrabold text-gray-900">
+            <Text className="text-sm font-extrabold text-gray-900 dark:text-slate-50">
               Messages
             </Text>
             {conversations.length > 0 && (
-              <View className="ml-2 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-full">
+              <View className="ml-2 bg-blue-50 dark:bg-[#1E293B] border border-blue-100 dark:border-slate-700 px-2 py-0.5 rounded-full">
                 <Text className="text-[10px] font-extrabold text-chatpie-primary">
                   {conversations.length}
                 </Text>
@@ -407,12 +407,12 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
             className={`flex-row items-center px-3 py-1 rounded-full border ${
               unreadOnly
                 ? 'bg-chatpie-primary border-chatpie-primary'
-                : 'bg-white border-gray-200'
+                : 'bg-white dark:bg-[#111827] border-gray-200 dark:border-slate-700'
             }`}
           >
             <Text
               className={`text-[11px] font-bold ${
-                unreadOnly ? 'text-white' : 'text-gray-600'
+                unreadOnly ? 'text-white' : 'text-gray-600 dark:text-slate-300'
               }`}
             >
               Unread{totalUnread > 0 ? ` (${totalUnread})` : ''}
@@ -451,15 +451,15 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
               gap: 10,
             }}
             ListEmptyComponent={
-              <View className="bg-white rounded-[28px] p-12 items-center border border-gray-100 mt-2">
-                <View className="w-16 h-16 rounded-2xl bg-blue-50 items-center justify-center mb-3">
+              <View className="bg-white dark:bg-[#111827] rounded-[28px] p-12 items-center border border-gray-100 dark:border-slate-800 mt-2">
+                <View className="w-16 h-16 rounded-2xl bg-blue-50 dark:bg-[#1E293B] items-center justify-center mb-3">
                   <Ionicons
                     name="chatbubble-ellipses-outline"
                     size={30}
                     color="#2563EB"
                   />
                 </View>
-                <Text className="text-base font-extrabold text-gray-800">
+                <Text className="text-base font-extrabold text-gray-800 dark:text-slate-100">
                   {unreadOnly ? 'All caught up!' : 'No chats yet'}
                 </Text>
                 <Text className="text-xs text-gray-400 text-center mt-1 max-w-[240px]">
@@ -489,7 +489,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                 }
                 onLongPress={() => setActionConv(item)}
                 activeOpacity={0.82}
-                className="flex-row items-center bg-white rounded-2xl px-3.5 py-3 border border-gray-100"
+                className="flex-row items-center bg-white dark:bg-[#111827] rounded-2xl px-3.5 py-3 border border-gray-100 dark:border-slate-800"
                 style={{
                   shadowColor: '#0F172A',
                   shadowOffset: { width: 0, height: 2 },
@@ -554,8 +554,8 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                           : String(item.lastMessage || '').toLowerCase().includes('missed')
                           ? 'text-red-500 font-semibold'
                           : item.unread > 0
-                          ? 'text-gray-900 font-bold'
-                          : 'text-gray-500'
+                          ? 'text-gray-900 dark:text-slate-50 font-bold'
+                          : 'text-gray-500 dark:text-slate-400'
                       }`}
                     >
                       {item.lastMessage || 'Tap to start chatting'}
@@ -591,19 +591,19 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
           activeOpacity={1}
           onPress={() => setActionConv(null)}
         >
-          <View className="bg-white rounded-t-3xl px-5 pt-3 pb-7">
+          <View className="bg-white dark:bg-[#111827] rounded-t-3xl px-5 pt-3 pb-7">
             <View className="items-center mb-3">
               <View className="w-10 h-1 rounded-full bg-gray-300" />
             </View>
             {actionConv && (
               <>
-                <View className="flex-row items-center pb-3 mb-2 border-b border-gray-100">
+                <View className="flex-row items-center pb-3 mb-2 border-b border-gray-100 dark:border-slate-800">
                   <Avatar uri={getAvatar(actionConv.user)} size={42} />
                   <View className="ml-3">
-                    <Text className="text-sm font-extrabold text-gray-900">
+                    <Text className="text-sm font-extrabold text-gray-900 dark:text-slate-50">
                       {actionConv.user.name || actionConv.user.username}
                     </Text>
-                    <Text className="text-xs text-gray-500">
+                    <Text className="text-xs text-gray-500 dark:text-slate-400">
                       @{actionConv.user.username}
                     </Text>
                   </View>
@@ -623,7 +623,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                   className="flex-row items-center py-3"
                 >
                   <Ionicons name="call-outline" size={21} color="#2563EB" />
-                  <Text className="ml-3 text-sm font-semibold text-gray-900">
+                  <Text className="ml-3 text-sm font-semibold text-gray-900 dark:text-slate-50">
                     Voice call
                   </Text>
                 </TouchableOpacity>
@@ -642,7 +642,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                   className="flex-row items-center py-3"
                 >
                   <Ionicons name="videocam-outline" size={21} color="#2563EB" />
-                  <Text className="ml-3 text-sm font-semibold text-gray-900">
+                  <Text className="ml-3 text-sm font-semibold text-gray-900 dark:text-slate-50">
                     Video call
                   </Text>
                 </TouchableOpacity>
@@ -658,7 +658,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                   className="flex-row items-center py-3"
                 >
                   <Ionicons name="person-outline" size={21} color="#0F172A" />
-                  <Text className="ml-3 text-sm font-semibold text-gray-900">
+                  <Text className="ml-3 text-sm font-semibold text-gray-900 dark:text-slate-50">
                     View profile
                   </Text>
                 </TouchableOpacity>
@@ -674,7 +674,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                   className="flex-row items-center py-3"
                 >
                   <Ionicons name="pin-outline" size={21} color="#0F172A" />
-                  <Text className="ml-3 text-sm font-semibold text-gray-900">
+                  <Text className="ml-3 text-sm font-semibold text-gray-900 dark:text-slate-50">
                     {actionConv.isPinned ? 'Unpin chat' : 'Pin chat'}
                   </Text>
                 </TouchableOpacity>
@@ -698,7 +698,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                     size={21}
                     color="#0F172A"
                   />
-                  <Text className="ml-3 text-sm font-semibold text-gray-900">
+                  <Text className="ml-3 text-sm font-semibold text-gray-900 dark:text-slate-50">
                     {actionConv.isMuted ? 'Unmute notifications' : 'Mute notifications'}
                   </Text>
                 </TouchableOpacity>
@@ -732,17 +732,17 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
           activeOpacity={1}
           onPress={() => setNewChatOpen(false)}
         />
-        <View className="bg-white rounded-t-3xl max-h-[72%] min-h-[45%] px-4 pt-3 pb-6">
+        <View className="bg-white dark:bg-[#111827] rounded-t-3xl max-h-[72%] min-h-[45%] px-4 pt-3 pb-6">
           <View className="items-center mb-3">
             <View className="w-10 h-1 rounded-full bg-gray-300" />
           </View>
-          <Text className="text-base font-extrabold text-gray-900 mb-3">
+          <Text className="text-base font-extrabold text-gray-900 dark:text-slate-50 mb-3">
             New Message
           </Text>
-          <View className="flex-row items-center bg-gray-100 rounded-full px-4 h-10 mb-3">
+          <View className="flex-row items-center bg-gray-100 dark:bg-[#1E293B] rounded-full px-4 h-10 mb-3">
             <Ionicons name="search" size={16} color="#6B7280" />
             <TextInput
-              className="flex-1 ml-2 text-sm text-gray-900"
+              className="flex-1 ml-2 text-sm text-gray-900 dark:text-slate-50"
               placeholder="Search users by name or @username..."
               placeholderTextColor="#9CA3AF"
               value={userQuery}
@@ -773,10 +773,10 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                     online={isOnline(item)}
                   />
                   <View className="ml-3 flex-1">
-                    <Text className="text-sm font-bold text-gray-900">
+                    <Text className="text-sm font-bold text-gray-900 dark:text-slate-50">
                       {item.name}
                     </Text>
-                    <Text className="text-xs text-gray-500">
+                    <Text className="text-xs text-gray-500 dark:text-slate-400">
                       @{item.username}
                     </Text>
                   </View>

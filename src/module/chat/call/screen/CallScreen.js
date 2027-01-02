@@ -1600,7 +1600,7 @@ export default function CallScreen({ session, route, navigation }) {
               <TouchableOpacity onPress={toggleMute} className="items-center">
                 <View
                   className={`p-3.5 rounded-full items-center justify-center ${
-                    muted ? 'bg-white' : 'bg-white/20'
+                    muted ? 'bg-white dark:bg-[#111827]' : 'bg-white/20'
                   }`}
                 >
                   <Ionicons
@@ -1618,7 +1618,7 @@ export default function CallScreen({ session, route, navigation }) {
                 <TouchableOpacity onPress={toggleVideo} className="items-center">
                   <View
                     className={`p-3.5 rounded-full items-center justify-center ${
-                      !videoEnabled ? 'bg-white' : 'bg-white/20'
+                      !videoEnabled ? 'bg-white dark:bg-[#111827]' : 'bg-white/20'
                     }`}
                   >
                     <Ionicons
@@ -1639,7 +1639,7 @@ export default function CallScreen({ session, route, navigation }) {
               >
                 <View
                   className={`p-3.5 rounded-full items-center justify-center ${
-                    speaker ? 'bg-white' : 'bg-white/20'
+                    speaker ? 'bg-white dark:bg-[#111827]' : 'bg-white/20'
                   }`}
                 >
                   <Ionicons
@@ -1747,7 +1747,7 @@ export default function CallScreen({ session, route, navigation }) {
                 toggleMute();
               }}
               className={`w-9 h-9 rounded-full items-center justify-center mr-1.5 ${
-                muted ? 'bg-white' : 'bg-white/20'
+                muted ? 'bg-white dark:bg-[#111827]' : 'bg-white/20'
               }`}
             >
               <Ionicons

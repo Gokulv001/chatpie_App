@@ -205,7 +205,7 @@ export default function SignUpScreen({ navigation, route, onSignUp }) {
       googleUsernameCheck.status === 'available' && !loading;
 
     return (
-      <SafeAreaView className="flex-1 bg-white">
+      <SafeAreaView className="flex-1 bg-white dark:bg-[#111827]">
         <KeyboardAwareContainer
           contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 18, alignItems: 'center' }}
         >
@@ -215,41 +215,41 @@ export default function SignUpScreen({ navigation, route, onSignUp }) {
               setError('');
               setGoogleProfile(null);
             }}
-            className="w-10 h-10 rounded-full bg-gray-100 items-center justify-center mb-6"
+            className="w-10 h-10 rounded-full bg-gray-100 dark:bg-[#1E293B] items-center justify-center mb-6"
           >
             <Ionicons name="arrow-back" size={20} color="#111827" />
           </TouchableOpacity>
 
           <View className="flex-row items-center mb-2">
-            <View className="w-8 h-8 rounded-full bg-white border border-gray-200 items-center justify-center mr-2">
+            <View className="w-8 h-8 rounded-full bg-white dark:bg-[#111827] border border-gray-200 dark:border-slate-700 items-center justify-center mr-2">
               <Image
                 source={GOOGLE_ICON}
                 style={{ width: 17, height: 17 }}
                 resizeMode="contain"
               />
             </View>
-            <Text className="text-xs font-bold uppercase tracking-wider text-gray-500">
+            <Text className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400">
               Google Sign Up {'\u00B7'} Final Step
             </Text>
           </View>
 
-          <Text className="text-2xl font-extrabold text-gray-900">
+          <Text className="text-2xl font-extrabold text-gray-900 dark:text-slate-50">
             Choose your username
           </Text>
-          <Text className="text-sm text-gray-500 mt-1 leading-5">
+          <Text className="text-sm text-gray-500 dark:text-slate-400 mt-1 leading-5">
             Pick a unique ChatPie handle so friends can find and mention you.
           </Text>
 
-          <View className="flex-row items-center bg-gray-50 border border-gray-200 rounded-2xl p-3.5 mt-6">
+          <View className="flex-row items-center bg-gray-50 dark:bg-[#1E293B] border border-gray-200 dark:border-slate-700 rounded-2xl p-3.5 mt-6">
             <Image
               source={{ uri: googleProfile.avatar }}
-              className="w-12 h-12 rounded-full bg-gray-200"
+              className="w-12 h-12 rounded-full bg-gray-200 dark:bg-[#334155]"
             />
             <View className="ml-3 flex-1">
-              <Text className="text-sm font-bold text-gray-900">
+              <Text className="text-sm font-bold text-gray-900 dark:text-slate-50">
                 {googleProfile.fullName}
               </Text>
-              <Text className="text-xs text-gray-500 mt-0.5">
+              <Text className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                 {googleProfile.email}
               </Text>
             </View>
@@ -261,7 +261,7 @@ export default function SignUpScreen({ navigation, route, onSignUp }) {
           </View>
 
           {error ? (
-            <View className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 mt-4 flex-row items-center">
+            <View className="bg-red-50 dark:bg-red-950/40 border border-red-200 rounded-xl px-4 py-3 mt-4 flex-row items-center">
               <Ionicons name="alert-circle" size={18} color="#EF4444" />
               <Text className="text-red-600 text-sm ml-2 flex-1">{error}</Text>
             </View>
@@ -331,27 +331,27 @@ export default function SignUpScreen({ navigation, route, onSignUp }) {
     emailUsernameCheck.status === 'checking';
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-white dark:bg-[#111827]">
       <KeyboardAwareContainer
         contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 16, alignItems: 'center' }}
       >
         <View style={{ width: '100%', maxWidth: 440 }}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
-          className="w-10 h-10 rounded-full bg-gray-100 items-center justify-center mb-4"
+          className="w-10 h-10 rounded-full bg-gray-100 dark:bg-[#1E293B] items-center justify-center mb-4"
         >
           <Ionicons name="arrow-back" size={20} color="#111827" />
         </TouchableOpacity>
 
         <View className="items-center mb-6">
           <BrandLogo size="lg" />
-          <Text className="text-sm text-gray-500 mt-1 text-center">
+          <Text className="text-sm text-gray-500 dark:text-slate-400 mt-1 text-center">
             Create your account to see photos &amp; chat with friends.
           </Text>
         </View>
 
         {error ? (
-          <View className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4 flex-row items-center">
+          <View className="bg-red-50 dark:bg-red-950/40 border border-red-200 rounded-xl px-4 py-3 mb-4 flex-row items-center">
             <Ionicons name="alert-circle" size={18} color="#EF4444" />
             <Text className="text-red-600 text-sm ml-2 flex-1">{error}</Text>
           </View>
@@ -361,7 +361,7 @@ export default function SignUpScreen({ navigation, route, onSignUp }) {
           onPress={handleStartGoogleSignUp}
           disabled={loading || googleLoading}
           activeOpacity={0.82}
-          className="flex-row items-center justify-center bg-white border border-gray-300 rounded-full py-3 mb-4"
+          className="flex-row items-center justify-center bg-white dark:bg-[#111827] border border-gray-300 rounded-full py-3 mb-4"
         >
           {googleLoading ? (
             <ActivityIndicator color="#4285F4" size="small" />
@@ -372,7 +372,7 @@ export default function SignUpScreen({ navigation, route, onSignUp }) {
                 style={{ width: 20, height: 20 }}
                 resizeMode="contain"
               />
-              <Text className="ml-2.5 text-gray-900 font-bold text-sm">
+              <Text className="ml-2.5 text-gray-900 dark:text-slate-50 font-bold text-sm">
                 Sign up with Google
               </Text>
             </>
@@ -380,11 +380,11 @@ export default function SignUpScreen({ navigation, route, onSignUp }) {
         </TouchableOpacity>
 
         <View className="flex-row items-center mb-4">
-          <View className="flex-1 h-px bg-gray-200" />
+          <View className="flex-1 h-px bg-gray-200 dark:bg-[#334155]" />
           <Text className="mx-3 text-xs font-semibold text-gray-400">
             OR SIGN UP WITH EMAIL
           </Text>
-          <View className="flex-1 h-px bg-gray-200" />
+          <View className="flex-1 h-px bg-gray-200 dark:bg-[#334155]" />
         </View>
 
         <View className="gap-3.5">
@@ -471,8 +471,8 @@ export default function SignUpScreen({ navigation, route, onSignUp }) {
           </Text>
         </View>
 
-        <View className="flex-row justify-center items-center mt-8 pt-5 border-t border-gray-100">
-          <Text className="text-gray-500 text-sm">Already have an account? </Text>
+        <View className="flex-row justify-center items-center mt-8 pt-5 border-t border-gray-100 dark:border-slate-800">
+          <Text className="text-gray-500 dark:text-slate-400 text-sm">Already have an account? </Text>
           <TouchableOpacity onPress={() => navigation.navigate('SignIn')}>
             <Text className="text-chatpie-primary font-bold text-sm">Sign In</Text>
           </TouchableOpacity>

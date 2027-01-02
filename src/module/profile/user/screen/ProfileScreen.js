@@ -243,7 +243,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
 
   if (loading && !profile) {
     return (
-      <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top']}>
+      <SafeAreaView className="flex-1 bg-[#F1F5F9] dark:bg-[#090E1A]" edges={['top']}>
         <ProfileSkeleton />
       </SafeAreaView>
     );
@@ -251,7 +251,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
 
   if (connectionLost && !profile) {
     return (
-      <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top']}>
+      <SafeAreaView className="flex-1 bg-[#F1F5F9] dark:bg-[#090E1A]" edges={['top']}>
         <ConnectionLost
           onRetry={() => {
             setLoading(true);
@@ -375,7 +375,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
       >
         <View style={{ width: '100%', maxWidth: 520, gap: 14 }}>
           {error ? (
-            <View className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3 flex-row items-center">
+            <View className="bg-red-50 dark:bg-red-950/40 border border-red-200 rounded-2xl px-4 py-3 flex-row items-center">
               <Ionicons name="alert-circle" size={18} color="#EF4444" />
               <Text className="text-red-600 text-xs ml-2 flex-1">{error}</Text>
             </View>
@@ -468,10 +468,10 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
 
                 <View className="flex-1 flex-row justify-around ml-3">
                   <View className="items-center">
-                    <Text className="text-xl font-black text-slate-900">
+                    <Text className="text-xl font-black text-slate-900 dark:text-slate-50">
                       {myPosts.length || profile?.postsCount || 0}
                     </Text>
-                    <Text className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                    <Text className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
                       Posts
                     </Text>
                   </View>
@@ -482,10 +482,10 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                     }
                     className="items-center"
                   >
-                    <Text className="text-xl font-black text-slate-900">
+                    <Text className="text-xl font-black text-slate-900 dark:text-slate-50">
                       {(profile?.followers ?? 0).toLocaleString()}
                     </Text>
-                    <Text className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                    <Text className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
                       Followers
                     </Text>
                   </TouchableOpacity>
@@ -496,10 +496,10 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                     }
                     className="items-center"
                   >
-                    <Text className="text-xl font-black text-slate-900">
+                    <Text className="text-xl font-black text-slate-900 dark:text-slate-50">
                       {(profile?.following ?? 0).toLocaleString()}
                     </Text>
-                    <Text className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                    <Text className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
                       Following
                     </Text>
                   </TouchableOpacity>
@@ -509,20 +509,20 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
               {/* Name, Bio & Website */}
               <View className="mt-4">
                 <View className="flex-row items-center">
-                  <Text className="text-lg font-extrabold text-slate-900">
+                  <Text className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
                     {displayName}
                   </Text>
                   {profile?.verified ? <VerifiedBadge size={16} /> : null}
                 </View>
 
                 {profile?.bio ? (
-                  <Text className="text-sm text-slate-600 leading-5 mt-1">
+                  <Text className="text-sm text-slate-600 dark:text-slate-300 leading-5 mt-1">
                     {profile.bio}
                   </Text>
                 ) : (
                   <TouchableOpacity
                     onPress={() => navigation.navigate('EditProfile')}
-                    className="mt-1.5 self-start flex-row items-center bg-blue-50 px-3 py-1 rounded-full"
+                    className="mt-1.5 self-start flex-row items-center bg-blue-50 dark:bg-[#1E293B] px-3 py-1 rounded-full"
                   >
                     <Ionicons name="add-circle-outline" size={14} color="#2563EB" />
                     <Text className="text-xs font-bold text-chatpie-primary ml-1">
@@ -532,7 +532,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                 )}
 
                 {profile?.website && profile.website.trim().toLowerCase() !== 'no' ? (
-                  <View className="self-start flex-row items-center bg-blue-50/80 border border-blue-100 px-3 py-1 rounded-full mt-2">
+                  <View className="self-start flex-row items-center bg-blue-50/80 border border-blue-100 dark:border-slate-700 px-3 py-1 rounded-full mt-2">
                     <Ionicons name="link-outline" size={13} color="#2563EB" />
                     <Text className="text-xs font-semibold text-chatpie-primary ml-1">
                       {profile.website}
@@ -544,21 +544,21 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
               {/* Creator Reach Summary Strip (shown when user has posts) */}
               {myPosts.length > 0 ? (
                 <View className="flex-row gap-2 mt-4">
-                  <View className="flex-1 bg-slate-50 border border-slate-100 rounded-2xl px-3 py-2 flex-row items-center justify-center">
+                  <View className="flex-1 bg-slate-50 dark:bg-[#1E293B] border border-slate-100 dark:border-slate-800 rounded-2xl px-3 py-2 flex-row items-center justify-center">
                     <Ionicons name="heart" size={14} color="#EF4444" />
-                    <Text className="text-xs font-extrabold text-slate-900 ml-1.5">
+                    <Text className="text-xs font-extrabold text-slate-900 dark:text-slate-50 ml-1.5">
                       {myPosts.reduce((s, p) => s + (p.likes || 0), 0)}
                     </Text>
-                    <Text className="text-[11px] font-medium text-slate-500 ml-1">
+                    <Text className="text-[11px] font-medium text-slate-500 dark:text-slate-400 ml-1">
                       Likes
                     </Text>
                   </View>
-                  <View className="flex-1 bg-slate-50 border border-slate-100 rounded-2xl px-3 py-2 flex-row items-center justify-center">
+                  <View className="flex-1 bg-slate-50 dark:bg-[#1E293B] border border-slate-100 dark:border-slate-800 rounded-2xl px-3 py-2 flex-row items-center justify-center">
                     <Ionicons name="eye" size={14} color="#2563EB" />
-                    <Text className="text-xs font-extrabold text-slate-900 ml-1.5">
+                    <Text className="text-xs font-extrabold text-slate-900 dark:text-slate-50 ml-1.5">
                       {myPosts.reduce((s, p) => s + (p.viewsCount || 0), 0)}
                     </Text>
-                    <Text className="text-[11px] font-medium text-slate-500 ml-1">
+                    <Text className="text-[11px] font-medium text-slate-500 dark:text-slate-400 ml-1">
                       Views
                     </Text>
                   </View>
@@ -594,10 +594,10 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                 <TouchableOpacity
                   onPress={handleShareProfile}
                   activeOpacity={0.85}
-                  className="flex-1 bg-gray-100 rounded-2xl py-3 flex-row items-center justify-center border border-gray-200/70"
+                  className="flex-1 bg-gray-100 dark:bg-[#1E293B] rounded-2xl py-3 flex-row items-center justify-center border border-gray-200/70 dark:border-slate-800"
                 >
                   <Ionicons name="share-social-outline" size={16} color="#111827" />
-                  <Text className="text-xs font-bold text-gray-900 ml-1.5">
+                  <Text className="text-xs font-bold text-gray-900 dark:text-slate-50 ml-1.5">
                     Share Profile
                   </Text>
                 </TouchableOpacity>
@@ -610,7 +610,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
             <TouchableOpacity
               onPress={() => navigation.navigate('EditProfile')}
               activeOpacity={0.88}
-              className="bg-white rounded-[24px] p-4 border border-blue-200/70"
+              className="bg-white dark:bg-[#111827] rounded-[24px] p-4 border border-blue-200/70 dark:border-blue-900"
               style={{
                 shadowColor: '#2563EB',
                 shadowOffset: { width: 0, height: 4 },
@@ -625,10 +625,10 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                     <Ionicons name="sparkles" size={16} color="#2563EB" />
                   </View>
                   <View>
-                    <Text className="text-sm font-extrabold text-gray-900">
+                    <Text className="text-sm font-extrabold text-gray-900 dark:text-slate-50">
                       Complete your profile
                     </Text>
-                    <Text className="text-[11px] text-gray-500">
+                    <Text className="text-[11px] text-gray-500 dark:text-slate-400">
                       {completion.completedCount} of {completion.totalCount} details added
                     </Text>
                   </View>
@@ -650,7 +650,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                 </LinearGradient>
               </View>
 
-              <View className="h-2.5 bg-gray-100 rounded-full overflow-hidden mb-3">
+              <View className="h-2.5 bg-gray-100 dark:bg-[#1E293B] rounded-full overflow-hidden mb-3">
                 <LinearGradient
                   colors={['#2563EB', '#0EA5E9', '#1D4ED8']}
                   start={{ x: 0, y: 0 }}
@@ -667,7 +667,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                 {completion.missingFields.map((field) => (
                   <View
                     key={field.key}
-                    className="flex-row items-center bg-chatpie-soft border border-blue-200 rounded-full px-3 py-1"
+                    className="flex-row items-center bg-chatpie-soft border border-blue-200 dark:border-blue-900 rounded-full px-3 py-1"
                   >
                     <Ionicons name="add" size={12} color="#2563EB" />
                     <Text className="text-[11px] font-bold text-chatpie-primary ml-1">
@@ -681,7 +681,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
 
           {/* Segmented Posts / Saved Card */}
           <View
-            className="bg-white rounded-[28px] p-4 border border-gray-100"
+            className="bg-white dark:bg-[#111827] rounded-[28px] p-4 border border-gray-100 dark:border-slate-800"
             style={{
               shadowColor: '#111827',
               shadowOffset: { width: 0, height: 6 },
@@ -690,11 +690,11 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
               elevation: 3,
             }}
           >
-            <View className="flex-row bg-gray-100 rounded-2xl p-1 mb-4">
+            <View className="flex-row bg-gray-100 dark:bg-[#1E293B] rounded-2xl p-1 mb-4">
               <TouchableOpacity
                 onPress={() => setActiveTab('posts')}
                 className={`flex-1 flex-row items-center justify-center py-2.5 rounded-xl ${
-                  activeTab === 'posts' ? 'bg-white' : ''
+                  activeTab === 'posts' ? 'bg-white dark:bg-[#111827]' : ''
                 }`}
               >
                 <Ionicons
@@ -704,7 +704,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                 />
                 <Text
                   className={`text-xs font-bold ml-1.5 ${
-                    activeTab === 'posts' ? 'text-gray-900' : 'text-gray-500'
+                    activeTab === 'posts' ? 'text-gray-900 dark:text-slate-50' : 'text-gray-500 dark:text-slate-400'
                   }`}
                 >
                   Posts
@@ -714,7 +714,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
               <TouchableOpacity
                 onPress={() => setActiveTab('saved')}
                 className={`flex-1 flex-row items-center justify-center py-2.5 rounded-xl ${
-                  activeTab === 'saved' ? 'bg-white' : ''
+                  activeTab === 'saved' ? 'bg-white dark:bg-[#111827]' : ''
                 }`}
               >
                 <Ionicons
@@ -724,7 +724,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                 />
                 <Text
                   className={`text-xs font-bold ml-1.5 ${
-                    activeTab === 'saved' ? 'text-gray-900' : 'text-gray-500'
+                    activeTab === 'saved' ? 'text-gray-900 dark:text-slate-50' : 'text-gray-500 dark:text-slate-400'
                   }`}
                 >
                   Saved
@@ -737,14 +737,14 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
               <ProfileGridSkeleton count={6} />
             ) : (activeTab === 'saved' ? savedPosts : myPosts).length === 0 ? (
               <View className="items-center py-10 px-4">
-                <View className="w-16 h-16 rounded-2xl bg-gray-100 items-center justify-center mb-3">
+                <View className="w-16 h-16 rounded-2xl bg-gray-100 dark:bg-[#1E293B] items-center justify-center mb-3">
                   <Ionicons
                     name={activeTab === 'saved' ? 'bookmark-outline' : 'camera-outline'}
                     size={30}
                     color="#9CA3AF"
                   />
                 </View>
-                <Text className="text-base font-extrabold text-gray-800">
+                <Text className="text-base font-extrabold text-gray-800 dark:text-slate-100">
                   {activeTab === 'saved' ? 'No saved posts yet' : 'No posts yet'}
                 </Text>
                 <Text className="text-xs text-gray-400 text-center mt-1 leading-4 max-w-[240px]">
@@ -774,7 +774,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                     onPress={() => openPostModal(post)}
                     style={{ width: '33.3333%', padding: 4 }}
                   >
-                    <View className="aspect-square rounded-2xl overflow-hidden bg-slate-100 relative">
+                    <View className="aspect-square rounded-2xl overflow-hidden bg-slate-100 dark:bg-[#1E293B] relative">
                       <Image
                         source={{ uri: post.image }}
                         style={{ width: '100%', height: '100%' }}
@@ -817,21 +817,21 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
       >
         <View className="flex-1 bg-black/75 items-center justify-end sm:justify-center p-0 sm:p-5">
           {selectedPost ? (
-            <View className="w-full max-w-[440px] max-h-[90%] bg-white rounded-t-3xl sm:rounded-3xl overflow-hidden">
+            <View className="w-full max-w-[440px] max-h-[90%] bg-white dark:bg-[#111827] rounded-t-3xl sm:rounded-3xl overflow-hidden">
               {/* Modal Top Bar */}
-              <View className="flex-row items-center justify-between px-4 py-3 border-b border-gray-100">
+              <View className="flex-row items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-slate-800">
                 {modalMode !== 'view' ? (
                   <TouchableOpacity
                     onPress={() => setModalMode('view')}
                     className="flex-row items-center"
                   >
                     <Ionicons name="arrow-back" size={19} color="#0F172A" />
-                    <Text className="text-xs font-extrabold text-slate-900 ml-1">
+                    <Text className="text-xs font-extrabold text-slate-900 dark:text-slate-50 ml-1">
                       Back
                     </Text>
                   </TouchableOpacity>
                 ) : (
-                  <Text className="text-sm font-extrabold text-slate-900">
+                  <Text className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                     Post Details
                   </Text>
                 )}
@@ -848,7 +848,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
 
                 <TouchableOpacity
                   onPress={closePostModal}
-                  className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
+                  className="w-8 h-8 rounded-full bg-slate-100 dark:bg-[#1E293B] items-center justify-center"
                 >
                   <Ionicons name="close" size={18} color="#0F172A" />
                 </TouchableOpacity>
@@ -857,7 +857,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
               <ScrollView showsVerticalScrollIndicator={false}>
                 {modalMode === 'view' && (
                   <View>
-                    <View className="relative bg-slate-100">
+                    <View className="relative bg-slate-100 dark:bg-[#1E293B]">
                       <Image
                         source={{ uri: selectedPost.image }}
                         style={{ width: '100%', aspectRatio: 1 }}
@@ -889,34 +889,34 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
 
                     <View className="p-4">
                       {selectedPost.caption ? (
-                        <Text className="text-sm text-slate-900 leading-5 mb-3">
+                        <Text className="text-sm text-slate-900 dark:text-slate-50 leading-5 mb-3">
                           {selectedPost.caption}
                         </Text>
                       ) : null}
 
                       {/* Stats Strip */}
                       <View className="flex-row gap-2 mb-4">
-                        <View className="flex-1 bg-slate-50 rounded-2xl py-2.5 items-center border border-slate-100">
-                          <Text className="text-sm font-extrabold text-slate-900">
+                        <View className="flex-1 bg-slate-50 dark:bg-[#1E293B] rounded-2xl py-2.5 items-center border border-slate-100 dark:border-slate-800">
+                          <Text className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                             {selectedPost.likes ?? 0}
                           </Text>
-                          <Text className="text-[10px] font-semibold text-slate-500">
+                          <Text className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                             Likes
                           </Text>
                         </View>
-                        <View className="flex-1 bg-slate-50 rounded-2xl py-2.5 items-center border border-slate-100">
-                          <Text className="text-sm font-extrabold text-slate-900">
+                        <View className="flex-1 bg-slate-50 dark:bg-[#1E293B] rounded-2xl py-2.5 items-center border border-slate-100 dark:border-slate-800">
+                          <Text className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                             {(selectedPost.comments || []).length}
                           </Text>
-                          <Text className="text-[10px] font-semibold text-slate-500">
+                          <Text className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                             Comments
                           </Text>
                         </View>
-                        <View className="flex-1 bg-slate-50 rounded-2xl py-2.5 items-center border border-slate-100">
-                          <Text className="text-sm font-extrabold text-slate-900">
+                        <View className="flex-1 bg-slate-50 dark:bg-[#1E293B] rounded-2xl py-2.5 items-center border border-slate-100 dark:border-slate-800">
+                          <Text className="text-sm font-extrabold text-slate-900 dark:text-slate-50">
                             {selectedPost.viewsCount ?? 0}
                           </Text>
-                          <Text className="text-[10px] font-semibold text-slate-500">
+                          <Text className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                             Views
                           </Text>
                         </View>
@@ -928,7 +928,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                           <TouchableOpacity
                             onPress={handleOpenInsights}
                             activeOpacity={0.85}
-                            className="flex-1 bg-blue-50 border border-blue-200 rounded-2xl py-3 flex-row items-center justify-center"
+                            className="flex-1 bg-blue-50 dark:bg-[#1E293B] border border-blue-200 dark:border-blue-900 rounded-2xl py-3 flex-row items-center justify-center"
                           >
                             <Ionicons name="analytics-outline" size={16} color="#2563EB" />
                             <Text className="text-xs font-extrabold text-chatpie-primary ml-1.5">
@@ -939,10 +939,10 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                           <TouchableOpacity
                             onPress={() => setModalMode('edit')}
                             activeOpacity={0.85}
-                            className="flex-1 bg-slate-100 border border-slate-200 rounded-2xl py-3 flex-row items-center justify-center"
+                            className="flex-1 bg-slate-100 dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-2xl py-3 flex-row items-center justify-center"
                           >
                             <Ionicons name="create-outline" size={16} color="#0F172A" />
-                            <Text className="text-xs font-extrabold text-slate-900 ml-1.5">
+                            <Text className="text-xs font-extrabold text-slate-900 dark:text-slate-50 ml-1.5">
                               Edit
                             </Text>
                           </TouchableOpacity>
@@ -950,7 +950,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                           <TouchableOpacity
                             onPress={() => setModalMode('confirmDelete')}
                             activeOpacity={0.85}
-                            className="w-12 bg-red-50 border border-red-200 rounded-2xl py-3 items-center justify-center"
+                            className="w-12 bg-red-50 dark:bg-red-950/40 border border-red-200 rounded-2xl py-3 items-center justify-center"
                           >
                             <Ionicons name="trash-outline" size={17} color="#EF4444" />
                           </TouchableOpacity>
@@ -963,11 +963,11 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                 {modalMode === 'edit' && (
                   <View className="p-4 gap-3.5">
                     <View>
-                      <Text className="text-xs font-bold text-slate-600 mb-1.5">
+                      <Text className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
                         Caption
                       </Text>
                       <TextInput
-                        className="bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-sm text-slate-900"
+                        className="bg-slate-50 dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-50"
                         value={editCaption}
                         onChangeText={setEditCaption}
                         multiline
@@ -979,11 +979,11 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                     </View>
 
                     <View>
-                      <Text className="text-xs font-bold text-slate-600 mb-1.5">
+                      <Text className="text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
                         Location
                       </Text>
                       <TextInput
-                        className="bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-sm text-slate-900"
+                        className="bg-slate-50 dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-2xl px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-50"
                         value={editLocation}
                         onChangeText={setEditLocation}
                         placeholder="Add location..."
@@ -993,7 +993,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                     </View>
 
                     <View className="flex-row items-center justify-between py-1">
-                      <Text className="text-sm font-semibold text-slate-800">
+                      <Text className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                         Hide like count
                       </Text>
                       <Switch
@@ -1004,7 +1004,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                     </View>
 
                     <View className="flex-row items-center justify-between py-1">
-                      <Text className="text-sm font-semibold text-slate-800">
+                      <Text className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                         Turn off commenting
                       </Text>
                       <Switch
@@ -1015,7 +1015,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                     </View>
 
                     <View className="flex-row items-center justify-between py-1">
-                      <Text className="text-sm font-semibold text-slate-800">
+                      <Text className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                         Hide share &amp; view count
                       </Text>
                       <Switch
@@ -1055,22 +1055,22 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
 
                 {modalMode === 'confirmDelete' && (
                   <View className="p-6 items-center">
-                    <View className="w-14 h-14 rounded-2xl bg-red-50 items-center justify-center mb-3">
+                    <View className="w-14 h-14 rounded-2xl bg-red-50 dark:bg-red-950/40 items-center justify-center mb-3">
                       <Ionicons name="trash-outline" size={26} color="#EF4444" />
                     </View>
-                    <Text className="text-base font-extrabold text-slate-900">
+                    <Text className="text-base font-extrabold text-slate-900 dark:text-slate-50">
                       Delete this post?
                     </Text>
-                    <Text className="text-xs text-slate-500 text-center mt-1 max-w-[260px]">
+                    <Text className="text-xs text-slate-500 dark:text-slate-400 text-center mt-1 max-w-[260px]">
                       This action cannot be undone. All likes, comments, and insights will be removed.
                     </Text>
 
                     <View className="flex-row gap-2.5 w-full mt-5">
                       <TouchableOpacity
                         onPress={() => setModalMode('view')}
-                        className="flex-1 bg-slate-100 rounded-full py-3 items-center"
+                        className="flex-1 bg-slate-100 dark:bg-[#1E293B] rounded-full py-3 items-center"
                       >
-                        <Text className="text-xs font-bold text-slate-700">
+                        <Text className="text-xs font-bold text-slate-700 dark:text-slate-200">
                           Cancel
                         </Text>
                       </TouchableOpacity>
@@ -1130,7 +1130,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                             className={`flex-1 items-center justify-center py-2 px-1 rounded-2xl border ${
                               active
                                 ? 'bg-chatpie-primary border-chatpie-primary'
-                                : 'bg-slate-50 border-slate-200'
+                                : 'bg-slate-50 dark:bg-[#1E293B] border-slate-200 dark:border-slate-700'
                             }`}
                           >
                             <View className="flex-row items-center">
@@ -1141,7 +1141,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                               />
                               <Text
                                 className={`text-xs font-extrabold ml-1 ${
-                                  active ? 'text-white' : 'text-slate-900'
+                                  active ? 'text-white' : 'text-slate-900 dark:text-slate-50'
                                 }`}
                               >
                                 {t.count}
@@ -1150,7 +1150,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                             <Text
                               numberOfLines={1}
                               className={`text-[10px] font-bold mt-0.5 ${
-                                active ? 'text-white/95' : 'text-slate-500'
+                                active ? 'text-white/95' : 'text-slate-500 dark:text-slate-400'
                               }`}
                             >
                               {t.label}
@@ -1196,7 +1196,7 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                               userId: u.userId,
                             });
                           }}
-                          className="flex-row items-center py-2.5 border-b border-gray-100"
+                          className="flex-row items-center py-2.5 border-b border-gray-100 dark:border-slate-800"
                         >
                           <Avatar
                             uri={
@@ -1209,20 +1209,20 @@ export default function ProfileScreen({ navigation, user, onSignOut }) {
                           />
                           <View className="ml-3 flex-1">
                             <View className="flex-row items-center">
-                              <Text className="text-sm font-bold text-slate-900">
+                              <Text className="text-sm font-bold text-slate-900 dark:text-slate-50">
                                 {u.name || u.username}
                               </Text>
                               {u.verified ? <VerifiedBadge size={13} /> : null}
                             </View>
                             {insightsTab === 'comments' ? (
-                              <Text className="text-xs text-slate-600 mt-0.5">
+                              <Text className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                                 {u.text}{' '}
                                 <Text className="text-slate-400">
                                   {'\u00B7'} {u.time}
                                 </Text>
                               </Text>
                             ) : (
-                              <Text className="text-xs text-slate-500">
+                              <Text className="text-xs text-slate-500 dark:text-slate-400">
                                 @{u.username}
                               </Text>
                             )}

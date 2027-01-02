@@ -128,7 +128,7 @@ export default function UserProfileScreen({ route, navigation }) {
 
   if (loading && !profile) {
     return (
-      <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top']}>
+      <SafeAreaView className="flex-1 bg-[#F1F5F9] dark:bg-[#090E1A]" edges={['top']}>
         <ProfileSkeleton />
       </SafeAreaView>
     );
@@ -136,7 +136,7 @@ export default function UserProfileScreen({ route, navigation }) {
 
   if (connectionLost && !profile) {
     return (
-      <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top']}>
+      <SafeAreaView className="flex-1 bg-[#F1F5F9] dark:bg-[#090E1A]" edges={['top']}>
         <ConnectionLost
           onRetry={() => {
             setLoading(true);
@@ -249,18 +249,18 @@ export default function UserProfileScreen({ route, navigation }) {
                   )}
                 </TouchableOpacity>
 
-                <Text className="text-xl font-extrabold text-slate-900 mt-3">
+                <Text className="text-xl font-extrabold text-slate-900 dark:text-slate-50 mt-3">
                   {displayName}
                 </Text>
 
                 {profile?.bio ? (
-                  <Text className="text-sm text-slate-600 text-center leading-5 mt-1 px-2">
+                  <Text className="text-sm text-slate-600 dark:text-slate-300 text-center leading-5 mt-1 px-2">
                     {profile.bio}
                   </Text>
                 ) : null}
 
                 {profile?.website ? (
-                  <View className="flex-row items-center bg-blue-50 px-3 py-1 rounded-full mt-2">
+                  <View className="flex-row items-center bg-blue-50 dark:bg-[#1E293B] px-3 py-1 rounded-full mt-2">
                     <Ionicons name="link-outline" size={13} color="#2563EB" />
                     <Text className="text-xs font-semibold text-chatpie-primary ml-1">
                       {profile.website}
@@ -270,11 +270,11 @@ export default function UserProfileScreen({ route, navigation }) {
 
                 {/* Stats */}
                 <View className="flex-row w-full gap-2.5 mt-5">
-                  <View className="flex-1 bg-slate-50 rounded-2xl py-3 items-center border border-slate-100">
-                    <Text className="text-lg font-extrabold text-slate-900">
+                  <View className="flex-1 bg-slate-50 dark:bg-[#1E293B] rounded-2xl py-3 items-center border border-slate-100 dark:border-slate-800">
+                    <Text className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
                       {profile?.postsCount ?? posts.length}
                     </Text>
-                    <Text className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                    <Text className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
                       Posts
                     </Text>
                   </View>
@@ -283,12 +283,12 @@ export default function UserProfileScreen({ route, navigation }) {
                     onPress={() =>
                       setConnectionsModal({ visible: true, tab: 'followers' })
                     }
-                    className="flex-1 bg-slate-50 rounded-2xl py-3 items-center border border-slate-100"
+                    className="flex-1 bg-slate-50 dark:bg-[#1E293B] rounded-2xl py-3 items-center border border-slate-100 dark:border-slate-800"
                   >
-                    <Text className="text-lg font-extrabold text-slate-900">
+                    <Text className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
                       {(profile?.followers ?? 0).toLocaleString()}
                     </Text>
-                    <Text className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                    <Text className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
                       Followers
                     </Text>
                   </TouchableOpacity>
@@ -297,12 +297,12 @@ export default function UserProfileScreen({ route, navigation }) {
                     onPress={() =>
                       setConnectionsModal({ visible: true, tab: 'following' })
                     }
-                    className="flex-1 bg-slate-50 rounded-2xl py-3 items-center border border-slate-100"
+                    className="flex-1 bg-slate-50 dark:bg-[#1E293B] rounded-2xl py-3 items-center border border-slate-100 dark:border-slate-800"
                   >
-                    <Text className="text-lg font-extrabold text-slate-900">
+                    <Text className="text-lg font-extrabold text-slate-900 dark:text-slate-50">
                       {(profile?.following ?? 0).toLocaleString()}
                     </Text>
-                    <Text className="text-[11px] font-semibold text-slate-500 mt-0.5">
+                    <Text className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
                       Following
                     </Text>
                   </TouchableOpacity>
@@ -318,16 +318,16 @@ export default function UserProfileScreen({ route, navigation }) {
                       className="flex-1 overflow-hidden rounded-2xl"
                     >
                       {profile?.isFollowing ? (
-                        <View className="bg-slate-100 border border-slate-200 py-3 rounded-2xl items-center justify-center flex-row">
+                        <View className="bg-slate-100 dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 py-3 rounded-2xl items-center justify-center flex-row">
                           <Ionicons name="checkmark" size={16} color="#0F172A" />
-                          <Text className="text-xs font-extrabold text-slate-900 ml-1">
+                          <Text className="text-xs font-extrabold text-slate-900 dark:text-slate-50 ml-1">
                             Following
                           </Text>
                         </View>
                       ) : profile?.isRequested ? (
-                        <View className="bg-slate-100 border border-slate-200 py-3 rounded-2xl items-center justify-center flex-row">
+                        <View className="bg-slate-100 dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 py-3 rounded-2xl items-center justify-center flex-row">
                           <Ionicons name="time-outline" size={15} color="#475569" />
-                          <Text className="text-xs font-extrabold text-slate-700 ml-1.5">
+                          <Text className="text-xs font-extrabold text-slate-700 dark:text-slate-200 ml-1.5">
                             Requested
                           </Text>
                         </View>
@@ -364,14 +364,14 @@ export default function UserProfileScreen({ route, navigation }) {
                         onPress={handleMessage}
                         disabled={messageLoading}
                         activeOpacity={0.85}
-                        className="flex-1 bg-slate-100 border border-slate-200 rounded-2xl py-3 flex-row items-center justify-center"
+                        className="flex-1 bg-slate-100 dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700 rounded-2xl py-3 flex-row items-center justify-center"
                       >
                         {messageLoading ? (
                           <ActivityIndicator size="small" color="#2563EB" />
                         ) : (
                           <>
                             <Ionicons name="chatbubble-outline" size={15} color="#0F172A" />
-                            <Text className="text-xs font-bold text-slate-900 ml-1.5">
+                            <Text className="text-xs font-bold text-slate-900 dark:text-slate-50 ml-1.5">
                               Message
                             </Text>
                           </>
@@ -382,7 +382,7 @@ export default function UserProfileScreen({ route, navigation }) {
                 ) : (
                   <TouchableOpacity
                     onPress={() => navigation.navigate('EditProfile')}
-                    className="w-full mt-4 bg-blue-50 border border-blue-200 rounded-2xl py-3 items-center"
+                    className="w-full mt-4 bg-blue-50 dark:bg-[#1E293B] border border-blue-200 dark:border-blue-900 rounded-2xl py-3 items-center"
                   >
                     <Text className="text-xs font-extrabold text-chatpie-primary">
                       Edit Your Profile
@@ -394,30 +394,30 @@ export default function UserProfileScreen({ route, navigation }) {
           </FadeInView>
 
           {/* Posts Grid or Private Lock */}
-          <View className="bg-white rounded-[28px] p-4 border border-gray-100">
+          <View className="bg-white dark:bg-[#111827] rounded-[28px] p-4 border border-gray-100 dark:border-slate-800">
             <View className="flex-row items-center mb-3 px-1">
               <Ionicons name="grid-outline" size={17} color="#2563EB" />
-              <Text className="text-xs font-extrabold uppercase tracking-wider text-slate-600 ml-1.5">
+              <Text className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 ml-1.5">
                 Posts
               </Text>
             </View>
 
             {profile?.isLocked ? (
               <View className="items-center py-10 px-4">
-                <View className="w-16 h-16 rounded-full bg-blue-50 items-center justify-center mb-3">
+                <View className="w-16 h-16 rounded-full bg-blue-50 dark:bg-[#1E293B] items-center justify-center mb-3">
                   <Ionicons name="lock-closed-outline" size={28} color="#2563EB" />
                 </View>
-                <Text className="text-base font-extrabold text-slate-900">
+                <Text className="text-base font-extrabold text-slate-900 dark:text-slate-50">
                   This account is private
                 </Text>
-                <Text className="text-xs text-slate-500 text-center mt-1 max-w-[240px]">
+                <Text className="text-xs text-slate-500 dark:text-slate-400 text-center mt-1 max-w-[240px]">
                   Follow @{username} to see their posts and moments.
                 </Text>
               </View>
             ) : posts.length === 0 ? (
               <View className="items-center py-10">
                 <Ionicons name="camera-outline" size={30} color="#CBD5E1" />
-                <Text className="text-sm font-bold text-slate-500 mt-2">
+                <Text className="text-sm font-bold text-slate-500 dark:text-slate-400 mt-2">
                   No posts yet
                 </Text>
               </View>
@@ -463,7 +463,7 @@ export default function UserProfileScreen({ route, navigation }) {
           onPress={() => setSelectedPost(null)}
         >
           {selectedPost ? (
-            <View className="bg-white rounded-3xl overflow-hidden w-full max-w-sm">
+            <View className="bg-white dark:bg-[#111827] rounded-3xl overflow-hidden w-full max-w-sm">
               <Image
                 source={{ uri: selectedPost.image }}
                 style={{ width: '100%', height: 320 }}
@@ -471,20 +471,20 @@ export default function UserProfileScreen({ route, navigation }) {
               />
               <View className="p-4">
                 {selectedPost.caption ? (
-                  <Text className="text-sm text-slate-800 mb-2">
+                  <Text className="text-sm text-slate-800 dark:text-slate-100 mb-2">
                     {selectedPost.caption}
                   </Text>
                 ) : null}
                 <View className="flex-row items-center gap-2">
-                  <View className="flex-row items-center bg-blue-50 px-3 py-1 rounded-full">
+                  <View className="flex-row items-center bg-blue-50 dark:bg-[#1E293B] px-3 py-1 rounded-full">
                     <Ionicons name="heart" size={13} color="#2563EB" />
                     <Text className="text-xs font-bold text-chatpie-primary ml-1">
                       {selectedPost.likes || 0}
                     </Text>
                   </View>
-                  <View className="flex-row items-center bg-slate-100 px-3 py-1 rounded-full">
+                  <View className="flex-row items-center bg-slate-100 dark:bg-[#1E293B] px-3 py-1 rounded-full">
                     <Ionicons name="eye-outline" size={13} color="#475569" />
-                    <Text className="text-xs font-bold text-slate-700 ml-1">
+                    <Text className="text-xs font-bold text-slate-700 dark:text-slate-200 ml-1">
                       {selectedPost.viewsCount || 0} views
                     </Text>
                   </View>

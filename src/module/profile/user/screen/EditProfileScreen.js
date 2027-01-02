@@ -119,23 +119,23 @@ export default function EditProfileScreen({ navigation, user, onUpdateProfile })
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top']}>
+    <SafeAreaView className="flex-1 bg-[#F1F5F9] dark:bg-[#090E1A]" edges={['top']}>
       <Toast toast={toast} onHide={() => setToast(null)} />
       {/* Modern Top Header */}
-      <View className="bg-[#F1F5F9] border-b border-gray-200/70">
+      <View className="bg-[#F1F5F9] dark:bg-[#090E1A] border-b border-gray-200/70 dark:border-slate-800">
         <View
           style={{ width: '100%', maxWidth: 560, alignSelf: 'center' }}
           className="flex-row items-center justify-between px-4 py-3"
         >
           <TouchableOpacity
             onPress={() => navigation.goBack()}
-            className="w-10 h-10 rounded-2xl bg-white border border-gray-200/80 items-center justify-center"
+            className="w-10 h-10 rounded-2xl bg-white dark:bg-[#111827] border border-gray-200/80 dark:border-slate-800 items-center justify-center"
           >
             <Ionicons name="arrow-back" size={20} color="#111827" />
           </TouchableOpacity>
 
           <View className="items-center">
-            <Text className="text-base font-extrabold text-gray-900">
+            <Text className="text-base font-extrabold text-gray-900 dark:text-slate-50">
               Edit Profile
             </Text>
             {hasChanges ? (
@@ -182,7 +182,7 @@ export default function EditProfileScreen({ navigation, user, onUpdateProfile })
         <View style={{ width: '100%', maxWidth: 520, gap: 16 }}>
           {/* Hero Avatar Banner Card */}
           <View
-            className="bg-white rounded-[28px] overflow-hidden border border-gray-100"
+            className="bg-white dark:bg-[#111827] rounded-[28px] overflow-hidden border border-gray-100 dark:border-slate-800"
             style={{
               shadowColor: '#111827',
               shadowOffset: { width: 0, height: 6 },
@@ -274,17 +274,17 @@ export default function EditProfileScreen({ navigation, user, onUpdateProfile })
                 </LinearGradient>
               </TouchableOpacity>
 
-              <Text className="text-lg font-extrabold text-gray-900 mt-3">
+              <Text className="text-lg font-extrabold text-gray-900 dark:text-slate-50 mt-3">
                 {name.trim() || 'Your Name'}
               </Text>
-              <Text className="text-xs font-semibold text-gray-500 mt-0.5">
+              <Text className="text-xs font-semibold text-gray-500 dark:text-slate-400 mt-0.5">
                 @{username.trim().toLowerCase() || 'username'}
               </Text>
 
               {user?.email ? (
-                <View className="flex-row items-center bg-gray-100 px-3 py-1 rounded-full mt-2.5">
+                <View className="flex-row items-center bg-gray-100 dark:bg-[#1E293B] px-3 py-1 rounded-full mt-2.5">
                   <Ionicons name="mail-outline" size={12} color="#6B7280" />
-                  <Text className="text-[11px] font-medium text-gray-600 ml-1.5">
+                  <Text className="text-[11px] font-medium text-gray-600 dark:text-slate-300 ml-1.5">
                     {user.email}
                   </Text>
                 </View>
@@ -306,10 +306,10 @@ export default function EditProfileScreen({ navigation, user, onUpdateProfile })
                 {avatar ? (
                   <TouchableOpacity
                     onPress={() => setAvatar('')}
-                    className="flex-row items-center bg-gray-100 px-4 py-2 rounded-full"
+                    className="flex-row items-center bg-gray-100 dark:bg-[#1E293B] px-4 py-2 rounded-full"
                   >
                     <Ionicons name="trash-outline" size={14} color="#6B7280" />
-                    <Text className="text-xs font-semibold text-gray-600 ml-1.5">
+                    <Text className="text-xs font-semibold text-gray-600 dark:text-slate-300 ml-1.5">
                       Remove
                     </Text>
                   </TouchableOpacity>
@@ -317,9 +317,9 @@ export default function EditProfileScreen({ navigation, user, onUpdateProfile })
               </View>
 
               {/* Live Profile Completion Bar */}
-              <View className="w-full mt-5 pt-4 border-t border-gray-100">
+              <View className="w-full mt-5 pt-4 border-t border-gray-100 dark:border-slate-800">
                 <View className="flex-row items-center justify-between mb-1.5">
-                  <Text className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                  <Text className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400">
                     Profile Strength
                   </Text>
                   <Text
@@ -330,7 +330,7 @@ export default function EditProfileScreen({ navigation, user, onUpdateProfile })
                     {completion}%
                   </Text>
                 </View>
-                <View className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                <View className="h-2 bg-gray-100 dark:bg-[#1E293B] rounded-full overflow-hidden">
                   <LinearGradient
                     colors={
                       completion === 100
@@ -351,7 +351,7 @@ export default function EditProfileScreen({ navigation, user, onUpdateProfile })
           </View>
 
           {error ? (
-            <View className="bg-red-50 border border-red-200 rounded-2xl px-4 py-3 flex-row items-center">
+            <View className="bg-red-50 dark:bg-red-950/40 border border-red-200 rounded-2xl px-4 py-3 flex-row items-center">
               <Ionicons name="alert-circle" size={18} color="#EF4444" />
               <Text className="text-red-600 text-sm ml-2 flex-1">{error}</Text>
             </View>
@@ -359,7 +359,7 @@ export default function EditProfileScreen({ navigation, user, onUpdateProfile })
 
           {/* Form Card */}
           <View
-            className="bg-white rounded-[28px] p-5 border border-gray-100 gap-4"
+            className="bg-white dark:bg-[#111827] rounded-[28px] p-5 border border-gray-100 dark:border-slate-800 gap-4"
             style={{
               shadowColor: '#111827',
               shadowOffset: { width: 0, height: 6 },
@@ -389,7 +389,7 @@ export default function EditProfileScreen({ navigation, user, onUpdateProfile })
               </View>
             </View>
 
-            <View className="h-px bg-gray-100" />
+            <View className="h-px bg-gray-100 dark:bg-[#1E293B]" />
 
             <View>
               <View className="flex-row items-center justify-between mb-3">

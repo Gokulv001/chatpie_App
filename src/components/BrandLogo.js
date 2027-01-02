@@ -18,15 +18,15 @@ export default function BrandLogo({ size = 'md', showSubtitle = false }) {
       <Text
         className={
           isLarge
-            ? 'text-3xl font-extrabold tracking-tight text-slate-900 mt-3'
-            : 'text-xl font-extrabold tracking-tight text-slate-900'
+            ? 'text-3xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50 mt-3'
+            : 'text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-50'
         }
       >
         Chat<Text className="text-chatpie-primary">Pie</Text>
       </Text>
 
       {showSubtitle && (
-        <Text className="text-sm text-slate-500 mt-1 text-center">
+        <Text className="text-sm text-slate-500 dark:text-slate-400 mt-1 text-center">
           Connect, share moments &amp; shake to chat.
         </Text>
       )}

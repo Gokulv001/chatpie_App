@@ -56,7 +56,7 @@ const formatLocalTime = (createdAt, fallback = '') => {
 const REACTION_EMOJIS = ['\u2764\uFE0F', '\uD83D\uDE02', '\uD83D\uDC4D', '\uD83D\uDD25', '\uD83D\uDE2E', '\uD83D\uDE22'];
 
 export default function ChatDetailScreen({ route, navigation, user }) {
-  const { colors } = useAppTheme();
+  const { isDark, colors } = useAppTheme();
   const { conversationId, otherUser } = route.params || {};
   const myUserId = user?.userId || user?.id || '';
 
@@ -672,10 +672,10 @@ export default function ChatDetailScreen({ route, navigation, user }) {
             style={{ width: '100%', maxWidth: 680, alignSelf: 'center' }}
             className="flex-row items-center px-3 pb-2.5"
           >
-            <View className="flex-1 flex-row items-center bg-slate-100 rounded-full px-3.5 h-9">
+            <View className="flex-1 flex-row items-center bg-slate-100 dark:bg-[#1E293B] rounded-full px-3.5 h-9">
               <Ionicons name="search" size={15} color="#64748B" />
               <TextInput
-                className="flex-1 ml-2 text-xs text-gray-900"
+                className="flex-1 ml-2 text-xs text-gray-900 dark:text-slate-50"
                 placeholder="Search in conversation..."
                 placeholderTextColor="#94A3B8"
                 value={searchText}
@@ -723,7 +723,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
             ListEmptyComponent={
               <View style={{ transform: [{ scaleY: -1 }] }} className="items-center py-20">
                 <Avatar uri={otherAvatar} size={64} />
-                <Text className="text-sm font-bold text-gray-800 mt-3">
+                <Text className="text-sm font-bold text-gray-800 dark:text-slate-100 mt-3">
                   {otherUser?.name || otherUser?.username}
                 </Text>
                 <Text className="text-xs text-gray-400 mt-1">
@@ -757,25 +757,37 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                 return (
                   <View className="items-center my-1.5">
                     <View
-                      className={`flex-row items-center px-3.5 py-1.5 rounded-full border ${
-                        isMissed
-                          ? 'bg-red-50 border-red-200'
-                          : 'bg-white border-gray-200/80'
-                      }`}
+                      style={{
+                        backgroundColor: isMissed
+                          ? isDark
+                            ? 'rgba(239,68,68,0.16)'
+                            : '#FEF2F2'
+                          : colors.card,
+                        borderColor: isMissed
+                          ? isDark
+                            ? 'rgba(239,68,68,0.4)'
+                            : '#FECACA'
+                          : colors.border,
+                      }}
+                      className="flex-row items-center px-3.5 py-1.5 rounded-full border"
                     >
                       <Ionicons
                         name={isVideoLog ? 'videocam' : 'call'}
                         size={13}
-                        color={isMissed ? '#EF4444' : '#2563EB'}
+                        color={isMissed ? '#EF4444' : colors.primary}
                       />
                       <Text
-                        className={`text-xs font-bold ml-1.5 ${
-                          isMissed ? 'text-red-600' : 'text-slate-700'
-                        }`}
+                        style={{
+                          color: isMissed ? '#EF4444' : colors.text,
+                        }}
+                        className="text-xs font-bold ml-1.5"
                       >
                         {item.text}
                       </Text>
-                      <Text className="text-[10px] text-gray-400 ml-2">
+                      <Text
+                        style={{ color: colors.textMuted }}
+                        className="text-[10px] ml-2"
+                      >
                         {formatLocalTime(item.createdAt, item.time)}
                       </Text>
                     </View>
@@ -793,27 +805,47 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                     <View className="max-w-[78%]">
                       <View
                         style={
-                          !item.isDeleted && isMe
+                          item.isDeleted
+                            ? {
+                                backgroundColor: colors.cardAlt,
+                                borderWidth: 1,
+                                borderColor: colors.border,
+                              }
+                            : isMe
                             ? { backgroundColor: themeColor }
-                            : undefined
+                            : {
+                                backgroundColor: colors.card,
+                                borderWidth: 1,
+                                borderColor: colors.border,
+                              }
                         }
                         className={`rounded-2xl overflow-hidden ${
                           item.mediaUrl ? 'p-1.5' : 'px-4 py-2.5'
                         } ${
                           item.isDeleted
-                            ? 'bg-gray-200'
+                            ? ''
                             : isMe
                             ? 'rounded-br-sm'
-                            : 'bg-white border border-gray-100 rounded-bl-sm'
+                            : 'rounded-bl-sm'
                         }`}
                       >
                         {item.replyTo ? (
-                          <View className="bg-black/10 rounded-lg px-2.5 py-1.5 mb-1.5">
+                          <View
+                            style={{
+                              backgroundColor: isMe
+                                ? 'rgba(0,0,0,0.16)'
+                                : colors.cardAlt,
+                            }}
+                            className="rounded-lg px-2.5 py-1.5 mb-1.5"
+                          >
                             <Text
                               numberOfLines={1}
-                              className={`text-[11px] ${
-                                isMe ? 'text-white/90' : 'text-gray-600'
-                              }`}
+                              style={{
+                                color: isMe
+                                  ? 'rgba(255,255,255,0.9)'
+                                  : colors.textSecondary,
+                              }}
+                              className="text-[11px]"
                             >
                               {item.replyTo.text}
                             </Text>
@@ -836,12 +868,15 @@ export default function ChatDetailScreen({ route, navigation, user }) {
 
                         {item.text ? (
                           <Text
-                            className={`text-sm leading-5 ${
-                              item.isDeleted
-                                ? 'italic text-gray-500'
+                            style={{
+                              color: item.isDeleted
+                                ? colors.textMuted
                                 : isMe
-                                ? 'text-white'
-                                : 'text-gray-900'
+                                ? '#FFFFFF'
+                                : colors.text,
+                            }}
+                            className={`text-sm leading-5 ${
+                              item.isDeleted ? 'italic' : ''
                             } ${item.mediaUrl ? 'px-2 pt-1.5' : ''}`}
                           >
                             {item.text}
@@ -851,21 +886,25 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                         <View className={`flex-row items-center justify-end mt-1 gap-1 ${item.mediaUrl ? 'px-2 pb-1' : ''}`}>
                           {item.isEdited && !item.isDeleted ? (
                             <Text
-                              className={`text-[9px] ${
-                                isMe ? 'text-white/70' : 'text-gray-400'
-                              }`}
+                              style={{
+                                color: isMe
+                                  ? 'rgba(255,255,255,0.72)'
+                                  : colors.textMuted,
+                              }}
+                              className="text-[9px]"
                             >
                               edited
                             </Text>
                           ) : null}
                           <Text
-                            className={`text-[10px] ${
-                              item.isDeleted
-                                ? 'text-gray-500'
+                            style={{
+                              color: item.isDeleted
+                                ? colors.textMuted
                                 : isMe
-                                ? 'text-white/75'
-                                : 'text-gray-400'
-                            }`}
+                                ? 'rgba(255,255,255,0.78)'
+                                : colors.textMuted,
+                            }}
+                            className="text-[10px]"
                           >
                             {formatLocalTime(item.createdAt, item.time)}
                           </Text>
@@ -894,7 +933,11 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                       {/* Reactions pill */}
                       {item.reactions?.length > 0 && (
                         <View
-                          className={`flex-row bg-white border border-gray-200 rounded-full px-2 py-0.5 -mt-2 self-${
+                          style={{
+                            backgroundColor: colors.card,
+                            borderColor: colors.border,
+                          }}
+                          className={`flex-row border rounded-full px-2 py-0.5 -mt-2 self-${
                             isMe ? 'end' : 'start'
                           }`}
                         >
@@ -939,7 +982,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                           </Text>
                         </>
                       ) : isDelivered ? (
-                        <Text className="text-[11px] font-medium text-slate-500">
+                        <Text className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                           Delivered
                         </Text>
                       ) : isLastMessage ? (
@@ -957,12 +1000,12 @@ export default function ChatDetailScreen({ route, navigation, user }) {
 
         {/* Reply / Edit Banner */}
         {(replyTo || editingMsg) && (
-          <View className="flex-row items-center justify-between px-4 py-2 bg-blue-50 border-t border-blue-100">
+          <View className="flex-row items-center justify-between px-4 py-2 bg-blue-50 dark:bg-[#1E293B] border-t border-blue-100 dark:border-slate-700">
             <View className="flex-1 mr-2">
               <Text className="text-[11px] font-bold text-chatpie-primary">
                 {editingMsg ? 'Editing message' : 'Replying to'}
               </Text>
-              <Text numberOfLines={1} className="text-xs text-gray-600">
+              <Text numberOfLines={1} className="text-xs text-gray-600 dark:text-slate-300">
                 {(editingMsg || replyTo).text}
               </Text>
             </View>
@@ -979,27 +1022,52 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         )}
 
         {/* Input Bar */}
-        <View className="flex-row items-center px-3 py-2.5 border-t border-gray-200 bg-white">
-          <View className="flex-1 flex-row items-center bg-gray-100 rounded-full px-3.5 py-1.5">
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: 12,
+            paddingVertical: 10,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+            backgroundColor: colors.card,
+          }}
+        >
+          <View
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: colors.inputBg,
+              borderRadius: 999,
+              paddingHorizontal: 14,
+              paddingVertical: 6,
+            }}
+          >
             <TouchableOpacity
               onPress={handlePickImage}
               disabled={sendingImage}
               className="mr-2"
             >
               {sendingImage ? (
-                <ActivityIndicator size="small" color="#2563EB" />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Ionicons name="image-outline" size={21} color="#2563EB" />
+                <Ionicons name="image-outline" size={21} color={colors.primary} />
               )}
             </TouchableOpacity>
             <TextInput
-              className="flex-1 text-sm text-gray-900 py-1.5"
+              style={{
+                flex: 1,
+                fontSize: 14,
+                color: colors.text,
+                paddingVertical: 6,
+                outlineStyle: 'none',
+              }}
               placeholder="Message..."
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.textMuted}
               value={text}
               onChangeText={emitTyping}
               onSubmitEditing={handleSend}
-              style={{ outlineStyle: 'none' }}
             />
           </View>
           <TouchableOpacity
@@ -1024,19 +1092,30 @@ export default function ChatDetailScreen({ route, navigation, user }) {
           activeOpacity={1}
           onPress={() => setSettingsOpen(false)}
         >
-          <View className="bg-white rounded-t-3xl px-5 pt-3 pb-8">
+          <View
+            style={{
+              backgroundColor: colors.card,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              paddingHorizontal: 20,
+              paddingTop: 12,
+              paddingBottom: 32,
+              borderTopWidth: isDark ? 1 : 0,
+              borderTopColor: colors.border,
+            }}
+          >
             <View className="items-center mb-3">
               <View className="w-10 h-1 rounded-full bg-gray-300" />
             </View>
 
             {/* Profile Card */}
-            <View className="items-center pb-4 border-b border-gray-100">
+            <View className="items-center pb-4 border-b border-gray-100 dark:border-slate-800">
               <Avatar uri={otherAvatar} size={68} online={otherOnline} />
-              <Text className="text-base font-extrabold text-gray-900 mt-2.5">
+              <Text className="text-base font-extrabold text-gray-900 dark:text-slate-50 mt-2.5">
                 {otherUser?.name || otherUser?.username || 'Chat User'}
               </Text>
               {otherUser?.username ? (
-                <Text className="text-xs text-gray-500">@{otherUser.username}</Text>
+                <Text className="text-xs text-gray-500 dark:text-slate-400">@{otherUser.username}</Text>
               ) : null}
 
               {/* Quick Actions Row */}
@@ -1050,10 +1129,10 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                   }}
                   className="items-center"
                 >
-                  <View className="w-11 h-11 rounded-full bg-slate-100 items-center justify-center">
+                  <View className="w-11 h-11 rounded-full bg-slate-100 dark:bg-[#1E293B] items-center justify-center">
                     <Ionicons name="person-outline" size={20} color="#0F172A" />
                   </View>
-                  <Text className="text-[11px] font-semibold text-gray-700 mt-1">
+                  <Text className="text-[11px] font-semibold text-gray-700 dark:text-slate-200 mt-1">
                     Profile
                   </Text>
                 </TouchableOpacity>
@@ -1062,10 +1141,10 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                   onPress={() => startCall('audio')}
                   className="items-center"
                 >
-                  <View className="w-11 h-11 rounded-full bg-blue-50 items-center justify-center">
+                  <View className="w-11 h-11 rounded-full bg-blue-50 dark:bg-[#1E293B] items-center justify-center">
                     <Ionicons name="call-outline" size={20} color="#2563EB" />
                   </View>
-                  <Text className="text-[11px] font-semibold text-gray-700 mt-1">
+                  <Text className="text-[11px] font-semibold text-gray-700 dark:text-slate-200 mt-1">
                     Audio
                   </Text>
                 </TouchableOpacity>
@@ -1074,10 +1153,10 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                   onPress={() => startCall('video')}
                   className="items-center"
                 >
-                  <View className="w-11 h-11 rounded-full bg-blue-50 items-center justify-center">
+                  <View className="w-11 h-11 rounded-full bg-blue-50 dark:bg-[#1E293B] items-center justify-center">
                     <Ionicons name="videocam-outline" size={20} color="#2563EB" />
                   </View>
-                  <Text className="text-[11px] font-semibold text-gray-700 mt-1">
+                  <Text className="text-[11px] font-semibold text-gray-700 dark:text-slate-200 mt-1">
                     Video
                   </Text>
                 </TouchableOpacity>
@@ -1089,10 +1168,10 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                   }}
                   className="items-center"
                 >
-                  <View className="w-11 h-11 rounded-full bg-slate-100 items-center justify-center">
+                  <View className="w-11 h-11 rounded-full bg-slate-100 dark:bg-[#1E293B] items-center justify-center">
                     <Ionicons name="search" size={19} color="#0F172A" />
                   </View>
-                  <Text className="text-[11px] font-semibold text-gray-700 mt-1">
+                  <Text className="text-[11px] font-semibold text-gray-700 dark:text-slate-200 mt-1">
                     Search
                   </Text>
                 </TouchableOpacity>
@@ -1100,8 +1179,8 @@ export default function ChatDetailScreen({ route, navigation, user }) {
             </View>
 
             {/* Chat Theme Color Picker */}
-            <View className="py-3.5 border-b border-gray-100">
-              <Text className="text-xs font-extrabold text-gray-900 mb-2.5">
+            <View className="py-3.5 border-b border-gray-100 dark:border-slate-800">
+              <Text className="text-xs font-extrabold text-gray-900 dark:text-slate-50 mb-2.5">
                 Chat Theme
               </Text>
               <View className="flex-row items-center justify-between">
@@ -1132,7 +1211,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                           <Ionicons name="checkmark" size={16} color="#FFFFFF" />
                         ) : null}
                       </View>
-                      <Text className="text-[10px] font-medium text-gray-500 mt-1">
+                      <Text className="text-[10px] font-medium text-gray-500 dark:text-slate-400 mt-1">
                         {t.label.split(' ')[0]}
                       </Text>
                     </TouchableOpacity>
@@ -1142,10 +1221,10 @@ export default function ChatDetailScreen({ route, navigation, user }) {
             </View>
 
             {/* Disappearing Messages Selector */}
-            <View className="flex-row items-center justify-between py-3.5 border-b border-gray-100">
+            <View className="flex-row items-center justify-between py-3.5 border-b border-gray-100 dark:border-slate-800">
               <View className="flex-row items-center">
                 <Ionicons name="timer-outline" size={20} color="#0F172A" />
-                <Text className="ml-2.5 text-sm font-semibold text-gray-900">
+                <Text className="ml-2.5 text-sm font-semibold text-gray-900 dark:text-slate-50">
                   Disappearing messages
                 </Text>
               </View>
@@ -1165,12 +1244,12 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                     className={`px-2.5 py-1 rounded-full ${
                       disappearMode === opt.key
                         ? 'bg-chatpie-primary'
-                        : 'bg-slate-100'
+                        : 'bg-slate-100 dark:bg-[#1E293B]'
                     }`}
                   >
                     <Text
                       className={`text-[11px] font-bold ${
-                        disappearMode === opt.key ? 'text-white' : 'text-gray-600'
+                        disappearMode === opt.key ? 'text-white' : 'text-gray-600 dark:text-slate-300'
                       }`}
                     >
                       {opt.label}
@@ -1187,7 +1266,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
             >
               <View className="flex-row items-center">
                 <Ionicons name="pin-outline" size={20} color="#0F172A" />
-                <Text className="ml-2.5 text-sm font-semibold text-gray-900">
+                <Text className="ml-2.5 text-sm font-semibold text-gray-900 dark:text-slate-50">
                   Pin conversation
                 </Text>
               </View>
@@ -1206,7 +1285,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                   size={20}
                   color="#0F172A"
                 />
-                <Text className="ml-2.5 text-sm font-semibold text-gray-900">
+                <Text className="ml-2.5 text-sm font-semibold text-gray-900 dark:text-slate-50">
                   Mute notifications
                 </Text>
               </View>
@@ -1217,7 +1296,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
 
             <TouchableOpacity
               onPress={() => handleToggleSetting('archive')}
-              className="flex-row items-center py-3 mt-1 border-t border-gray-100"
+              className="flex-row items-center py-3 mt-1 border-t border-gray-100 dark:border-slate-800"
             >
               <Ionicons name="archive-outline" size={20} color="#EF4444" />
               <Text className="ml-2.5 text-sm font-semibold text-red-500">
@@ -1240,8 +1319,8 @@ export default function ChatDetailScreen({ route, navigation, user }) {
           activeOpacity={1}
           onPress={() => setSelectedMsg(null)}
         >
-          <View className="bg-white rounded-t-3xl px-5 pt-4 pb-8">
-            <View className="flex-row justify-around pb-4 border-b border-gray-100 mb-3">
+          <View className="bg-white dark:bg-[#111827] rounded-t-3xl px-5 pt-4 pb-8">
+            <View className="flex-row justify-around pb-4 border-b border-gray-100 dark:border-slate-800 mb-3">
               {REACTION_EMOJIS.map((emoji) => (
                 <TouchableOpacity key={emoji} onPress={() => handleReact(emoji)}>
                   <Text className="text-2xl">{emoji}</Text>
@@ -1257,7 +1336,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
               className="flex-row items-center py-3"
             >
               <Ionicons name="return-up-back-outline" size={20} color="#374151" />
-              <Text className="ml-3 text-sm font-semibold text-gray-800">Reply</Text>
+              <Text className="ml-3 text-sm font-semibold text-gray-800 dark:text-slate-100">Reply</Text>
             </TouchableOpacity>
 
             {selectedMsg?.text ? (
@@ -1266,7 +1345,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                 className="flex-row items-center py-3"
               >
                 <Ionicons name="copy-outline" size={20} color="#374151" />
-                <Text className="ml-3 text-sm font-semibold text-gray-800">Copy</Text>
+                <Text className="ml-3 text-sm font-semibold text-gray-800 dark:text-slate-100">Copy</Text>
               </TouchableOpacity>
             ) : null}
 
@@ -1280,7 +1359,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                 className="flex-row items-center py-3"
               >
                 <Ionicons name="create-outline" size={20} color="#374151" />
-                <Text className="ml-3 text-sm font-semibold text-gray-800">Edit</Text>
+                <Text className="ml-3 text-sm font-semibold text-gray-800 dark:text-slate-100">Edit</Text>
               </TouchableOpacity>
             ) : null}
 

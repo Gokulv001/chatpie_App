@@ -10,8 +10,10 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppTheme } from '../../../../utils/theme';
 
 export default function CommentsModal({ post, visible, onClose, onAddComment }) {
+  const { colors } = useAppTheme();
   const [text, setText] = useState('');
 
   if (!post) return null;
@@ -25,17 +27,33 @@ export default function CommentsModal({ post, visible, onClose, onAddComment }) 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <TouchableOpacity
-        className="flex-1 bg-black/40"
+        className="flex-1 bg-black/50"
         activeOpacity={1}
         onPress={onClose}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="bg-white rounded-t-3xl max-h-[70%] min-h-[45%]"
+        style={{
+          backgroundColor: colors.card,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+          maxHeight: '70%',
+          minHeight: '45%',
+        }}
       >
-        <View className="items-center pt-3 pb-2 border-b border-gray-100">
-          <View className="w-10 h-1 rounded-full bg-gray-300 mb-2" />
-          <Text className="text-base font-bold text-gray-900">Comments</Text>
+        <View
+          style={{
+            alignItems: 'center',
+            paddingTop: 12,
+            paddingBottom: 8,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+          }}
+        >
+          <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 8 }} />
+          <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>Comments</Text>
         </View>
 
         <FlatList
@@ -44,42 +62,76 @@ export default function CommentsModal({ post, visible, onClose, onAddComment }) 
           contentContainerStyle={{ padding: 16, gap: 14 }}
           ListEmptyComponent={
             <View className="items-center py-10">
-              <Ionicons name="chatbubble-outline" size={32} color="#D1D5DB" />
-              <Text className="text-gray-400 text-sm mt-2">
+              <Ionicons name="chatbubble-outline" size={32} color={colors.textMuted} />
+              <Text style={{ color: colors.textMuted, fontSize: 13, marginTop: 8 }}>
                 No comments yet. Be the first to say hi!
               </Text>
             </View>
           }
           renderItem={({ item }) => (
             <View className="flex-row items-start">
-              <View className="w-8 h-8 rounded-full bg-chatpie-soft items-center justify-center mr-3">
-                <Text className="text-chatpie-primary font-bold text-xs">
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
+                  backgroundColor: colors.soft,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 12,
+                }}
+              >
+                <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12 }}>
                   {item.username.slice(0, 1).toUpperCase()}
                 </Text>
               </View>
               <View className="flex-1">
-                <Text className="text-sm text-gray-900 leading-5">
-                  <Text className="font-bold">{item.username} </Text>
+                <Text style={{ fontSize: 14, color: colors.text, lineHeight: 20 }}>
+                  <Text style={{ fontWeight: '700' }}>{item.username} </Text>
                   {item.text}
                 </Text>
-                <Text className="text-xs text-gray-400 mt-0.5">{item.time}</Text>
+                <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>{item.time}</Text>
               </View>
             </View>
           )}
         />
 
-        <View className="flex-row items-center px-4 py-3 border-t border-gray-100 bg-white">
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+            backgroundColor: colors.card,
+          }}
+        >
           <TextInput
-            className="flex-1 bg-gray-100 rounded-full px-4 py-2.5 text-sm text-gray-900"
+            style={{
+              flex: 1,
+              backgroundColor: colors.inputBg,
+              borderRadius: 999,
+              paddingHorizontal: 16,
+              paddingVertical: 10,
+              fontSize: 14,
+              color: colors.text,
+            }}
             placeholder={`Comment on ${post.user.username}'s post...`}
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={colors.textMuted}
             value={text}
             onChangeText={setText}
             onSubmitEditing={handleSubmit}
           />
           <TouchableOpacity
             onPress={handleSubmit}
-            className="ml-3 px-4 py-2 rounded-full bg-chatpie-primary"
+            style={{
+              marginLeft: 12,
+              paddingHorizontal: 16,
+              paddingVertical: 9,
+              borderRadius: 999,
+              backgroundColor: colors.primary,
+            }}
           >
             <Text className="text-white font-bold text-xs">Post</Text>
           </TouchableOpacity>

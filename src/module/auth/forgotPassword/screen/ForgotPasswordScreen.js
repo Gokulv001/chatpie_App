@@ -67,7 +67,7 @@ export default function ForgotPasswordScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-white dark:bg-[#111827]">
       <KeyboardAwareContainer
         contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 16, alignItems: 'center' }}
       >
@@ -78,7 +78,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             else if (step === 'reset') setStep('otp');
             else navigation.goBack();
           }}
-          className="w-10 h-10 rounded-full bg-gray-100 items-center justify-center mb-8"
+          className="w-10 h-10 rounded-full bg-gray-100 dark:bg-[#1E293B] items-center justify-center mb-8"
         >
           <Ionicons name="arrow-back" size={20} color="#111827" />
         </TouchableOpacity>
@@ -91,7 +91,7 @@ export default function ForgotPasswordScreen({ navigation }) {
           />
         </View>
 
-        <Text className="text-2xl font-extrabold text-gray-900">
+        <Text className="text-2xl font-extrabold text-gray-900 dark:text-slate-50">
           {step === 'email'
             ? 'Trouble logging in?'
             : step === 'otp'
@@ -100,7 +100,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             ? 'Create new password'
             : 'Password updated!'}
         </Text>
-        <Text className="text-sm text-gray-500 mt-2 leading-5">
+        <Text className="text-sm text-gray-500 dark:text-slate-400 mt-2 leading-5">
           {step === 'email'
             ? "Enter your email address and we'll send you a 6-digit OTP to reset your password."
             : step === 'otp'
@@ -115,7 +115,7 @@ export default function ForgotPasswordScreen({ navigation }) {
             className={`mt-5 rounded-xl px-4 py-3 border ${
               status.type === 'success'
                 ? 'bg-emerald-50 border-emerald-200'
-                : 'bg-red-50 border-red-200'
+                : 'bg-red-50 dark:bg-red-950/40 border-red-200'
             }`}
           >
             <Text
@@ -215,7 +215,7 @@ export default function ForgotPasswordScreen({ navigation }) {
           onPress={() => navigation.navigate('SignIn')}
           className="mt-6 items-center"
         >
-          <Text className="text-sm font-semibold text-gray-600">Back to Sign In</Text>
+          <Text className="text-sm font-semibold text-gray-600 dark:text-slate-300">Back to Sign In</Text>
         </TouchableOpacity>
         </View>
       </KeyboardAwareContainer>

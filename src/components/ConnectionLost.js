@@ -1,7 +1,8 @@
-﻿import React from 'react';
+import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useAppTheme } from '../utils/theme';
 
 export default function ConnectionLost({
   title = 'Connection lost',
@@ -9,26 +10,61 @@ export default function ConnectionLost({
   onRetry,
   retryLabel = 'Try Again',
 }) {
+  const { isDark, colors } = useAppTheme();
+
   return (
     <View className="flex-1 items-center justify-center px-6 py-12">
       <View
-        className="w-full max-w-sm bg-white rounded-[28px] p-7 items-center border border-gray-100"
         style={{
-          shadowColor: '#111827',
+          width: '100%',
+          maxWidth: 384,
+          backgroundColor: colors.card,
+          borderRadius: 28,
+          padding: 28,
+          alignItems: 'center',
+          borderWidth: 1,
+          borderColor: colors.border,
+          shadowColor: '#000000',
           shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 0.05,
+          shadowOpacity: isDark ? 0.3 : 0.05,
           shadowRadius: 16,
           elevation: 3,
         }}
       >
-        <View className="w-16 h-16 rounded-2xl bg-blue-50 items-center justify-center mb-4">
-          <Ionicons name="cloud-offline-outline" size={32} color="#2563EB" />
+        <View
+          style={{
+            width: 64,
+            height: 64,
+            borderRadius: 16,
+            backgroundColor: colors.soft,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: 16,
+          }}
+        >
+          <Ionicons name="cloud-offline-outline" size={32} color={colors.primary} />
         </View>
 
-        <Text className="text-lg font-extrabold text-gray-900 text-center">
+        <Text
+          style={{
+            fontSize: 18,
+            fontWeight: '800',
+            color: colors.text,
+            textAlign: 'center',
+          }}
+        >
           {title}
         </Text>
-        <Text className="text-xs text-gray-500 text-center leading-5 mt-1.5 max-w-[260px]">
+        <Text
+          style={{
+            fontSize: 12,
+            color: colors.textMuted,
+            textAlign: 'center',
+            lineHeight: 20,
+            marginTop: 6,
+            maxWidth: 260,
+          }}
+        >
           {subtitle}
         </Text>
 
@@ -36,10 +72,10 @@ export default function ConnectionLost({
           <TouchableOpacity
             onPress={onRetry}
             activeOpacity={0.85}
-            className="mt-5 overflow-hidden rounded-full"
+            style={{ marginTop: 20, overflow: 'hidden', borderRadius: 999 }}
           >
             <LinearGradient
-              colors={['#2563EB', '#0EA5E9']}
+              colors={[colors.primary, colors.secondary]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={{

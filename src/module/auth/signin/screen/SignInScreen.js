@@ -70,7 +70,7 @@ export default function SignInScreen({ navigation, onSignIn }) {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-white dark:bg-[#111827]">
       <KeyboardAwareContainer
         contentContainerStyle={{
           justifyContent: 'center',
@@ -85,7 +85,7 @@ export default function SignInScreen({ navigation, onSignIn }) {
         </View>
 
         {error ? (
-          <View className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-4 flex-row items-center">
+          <View className="bg-red-50 dark:bg-red-950/40 border border-red-200 rounded-xl px-4 py-3 mb-4 flex-row items-center">
             <Ionicons name="alert-circle" size={18} color="#EF4444" />
             <Text className="text-red-600 text-sm ml-2 flex-1">{error}</Text>
           </View>
@@ -151,16 +151,16 @@ export default function SignInScreen({ navigation, onSignIn }) {
           </TouchableOpacity>
 
           <View className="flex-row items-center my-2">
-            <View className="flex-1 h-px bg-gray-200" />
+            <View className="flex-1 h-px bg-gray-200 dark:bg-[#334155]" />
             <Text className="mx-3 text-xs font-semibold text-gray-400">OR</Text>
-            <View className="flex-1 h-px bg-gray-200" />
+            <View className="flex-1 h-px bg-gray-200 dark:bg-[#334155]" />
           </View>
 
           <TouchableOpacity
             onPress={handleGoogleSignIn}
             disabled={loading || googleLoading}
             activeOpacity={0.82}
-            className="flex-row items-center justify-center bg-white border border-gray-300 rounded-full h-13 py-3"
+            className="flex-row items-center justify-center bg-white dark:bg-[#111827] border border-gray-300 rounded-full h-13 py-3"
           >
             {googleLoading ? (
               <ActivityIndicator color="#4285F4" size="small" />
@@ -171,7 +171,7 @@ export default function SignInScreen({ navigation, onSignIn }) {
                   style={{ width: 20, height: 20 }}
                   resizeMode="contain"
                 />
-                <Text className="ml-2.5 text-gray-900 font-bold text-sm">
+                <Text className="ml-2.5 text-gray-900 dark:text-slate-50 font-bold text-sm">
                   Continue with Google
                 </Text>
               </>
@@ -179,8 +179,8 @@ export default function SignInScreen({ navigation, onSignIn }) {
           </TouchableOpacity>
         </View>
 
-        <View className="flex-row justify-center items-center mt-10 pt-5 border-t border-gray-100">
-          <Text className="text-gray-500 text-sm">Don&apos;t have an account? </Text>
+        <View className="flex-row justify-center items-center mt-10 pt-5 border-t border-gray-100 dark:border-slate-800">
+          <Text className="text-gray-500 dark:text-slate-400 text-sm">Don&apos;t have an account? </Text>
           <TouchableOpacity onPress={() => navigation.navigate('SignUp')}>
             <Text className="text-chatpie-primary font-bold text-sm">Sign Up</Text>
           </TouchableOpacity>

@@ -322,11 +322,11 @@ export default function ShakeAndChatScreen({ navigation, user }) {
   // Ephemeral In-Place Chat Box (auto-opens on match, ZERO history saved!)
   if (phase === 'chatting' && partner) {
     return (
-      <SafeAreaView className="flex-1 bg-[#F1F5F9]" edges={['top', 'bottom']}>
+      <SafeAreaView className="flex-1 bg-[#F1F5F9] dark:bg-[#090E1A]" edges={['top', 'bottom']}>
         <Toast toast={toast} onHide={() => setToast(null)} />
 
         {/* Chat Header with End Chat & Close */}
-        <View className="bg-white border-b border-gray-200/80">
+        <View className="bg-white dark:bg-[#111827] border-b border-gray-200/80 dark:border-slate-800">
           <View
             style={{ width: '100%', maxWidth: 680, alignSelf: 'center' }}
             className="flex-row items-center justify-between px-3 py-2.5"
@@ -337,7 +337,7 @@ export default function ShakeAndChatScreen({ navigation, user }) {
                 <View className="flex-row items-center">
                   <Text
                     numberOfLines={1}
-                    className="text-sm font-extrabold text-gray-900"
+                    className="text-sm font-extrabold text-gray-900 dark:text-slate-50"
                   >
                     {partner.name || partner.username}
                   </Text>
@@ -367,7 +367,7 @@ export default function ShakeAndChatScreen({ navigation, user }) {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           {/* Ephemeral Privacy Notice Banner */}
-          <View className="mx-4 mt-3 mb-1 bg-blue-50 border border-blue-200 rounded-2xl px-3.5 py-2 flex-row items-center">
+          <View className="mx-4 mt-3 mb-1 bg-blue-50 dark:bg-[#1E293B] border border-blue-200 dark:border-blue-900 rounded-2xl px-3.5 py-2 flex-row items-center">
             <Ionicons name="shield-checkmark" size={16} color="#2563EB" />
             <Text className="text-[11px] font-semibold text-blue-700 ml-2 flex-1">
               Anonymous Shake &amp; Chat — messages disappear forever when you end chat.
@@ -393,7 +393,7 @@ export default function ShakeAndChatScreen({ navigation, user }) {
             ListEmptyComponent={
               <View className="items-center py-16">
                 <Avatar uri={partnerAvatar} size={64} online />
-                <Text className="text-sm font-extrabold text-gray-800 mt-3">
+                <Text className="text-sm font-extrabold text-gray-800 dark:text-slate-100 mt-3">
                   Say Hi to {partner.name || `@${partner.username}`}!
                 </Text>
                 <Text className="text-xs text-gray-400 mt-1 text-center max-w-[240px]">
@@ -409,12 +409,12 @@ export default function ShakeAndChatScreen({ navigation, user }) {
                     className={`max-w-[78%] rounded-2xl px-4 py-2.5 ${
                       isMe
                         ? 'bg-chatpie-primary rounded-br-sm'
-                        : 'bg-white border border-gray-100 rounded-bl-sm'
+                        : 'bg-white dark:bg-[#111827] border border-gray-100 dark:border-slate-800 rounded-bl-sm'
                     }`}
                   >
                     <Text
                       className={`text-sm leading-5 ${
-                        isMe ? 'text-white' : 'text-gray-900'
+                        isMe ? 'text-white' : 'text-gray-900 dark:text-slate-50'
                       }`}
                     >
                       {item.text}
@@ -433,10 +433,10 @@ export default function ShakeAndChatScreen({ navigation, user }) {
           />
 
           {/* Message Input Bar */}
-          <View className="flex-row items-center px-3 py-2.5 bg-white border-t border-gray-200">
-            <View className="flex-1 flex-row items-center bg-slate-100 rounded-full px-4 py-1.5">
+          <View className="flex-row items-center px-3 py-2.5 bg-white dark:bg-[#111827] border-t border-gray-200 dark:border-slate-700">
+            <View className="flex-1 flex-row items-center bg-slate-100 dark:bg-[#1E293B] rounded-full px-4 py-1.5">
               <TextInput
-                className="flex-1 text-sm text-gray-900 py-1.5"
+                className="flex-1 text-sm text-gray-900 dark:text-slate-50 py-1.5"
                 placeholder="Type a message..."
                 placeholderTextColor="#94A3B8"
                 value={text}

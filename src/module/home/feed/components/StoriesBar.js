@@ -191,11 +191,11 @@ export default function StoriesBar({
         {stories.length === 0 && (
           <View
             style={{ height: 146 }}
-            className="justify-center px-5 rounded-3xl bg-white border border-dashed border-gray-300"
+            className="justify-center px-5 rounded-3xl bg-white dark:bg-[#111827] border border-dashed border-gray-300"
           >
             <View className="flex-row items-center">
               <Ionicons name="people-outline" size={18} color="#9CA3AF" />
-              <Text className="text-xs font-bold text-gray-600 ml-2">
+              <Text className="text-xs font-bold text-gray-600 dark:text-slate-300 ml-2">
                 No active moments
               </Text>
             </View>

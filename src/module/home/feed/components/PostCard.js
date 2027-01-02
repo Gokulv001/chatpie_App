@@ -347,7 +347,7 @@ export default function PostCard({
       <TouchableOpacity
         activeOpacity={0.95}
         onPress={handleImagePress}
-        className="rounded-[22px] overflow-hidden relative bg-gray-100"
+        className="rounded-[22px] overflow-hidden relative bg-gray-100 dark:bg-[#1E293B]"
       >
         <Image
           source={{ uri: post.image }}

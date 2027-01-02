@@ -13,6 +13,7 @@ import Avatar from '../../../../components/Avatar';
 import VerifiedBadge from '../../../../components/VerifiedBadge';
 import { UserListSkeleton } from '../../../../components/Skeleton';
 import { getUserConnectionsApi } from '../api/profileApi';
+import { useAppTheme } from '../../../../utils/theme';
 
 /**
  * Instagram-style Followers / Following modal sheet.
@@ -25,6 +26,7 @@ export default function ConnectionsModal({
   onClose,
   onSelectUser,
 }) {
+  const { colors } = useAppTheme();
   const [activeTab, setActiveTab] = useState(initialTab);
   const [followers, setFollowers] = useState([]);
   const [following, setFollowing] = useState([]);
@@ -92,37 +94,54 @@ export default function ConnectionsModal({
         activeOpacity={1}
         onPress={onClose}
       />
-      <View className="bg-white rounded-t-3xl max-h-[78%] min-h-[52%] px-4 pt-3 pb-6">
+      <View
+        style={{
+          backgroundColor: colors.card,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+          maxHeight: '78%',
+          minHeight: '52%',
+          paddingHorizontal: 16,
+          paddingTop: 12,
+          paddingBottom: 24,
+        }}
+      >
         <View className="items-center mb-2.5">
-          <View className="w-10 h-1 rounded-full bg-gray-300" />
+          <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
         </View>
 
         <View className="flex-row items-center justify-between mb-3">
-          <Text className="text-sm font-extrabold text-slate-900">
+          <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>
             @{username || 'user'}
           </Text>
           <TouchableOpacity
             onPress={onClose}
-            className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
+            style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Ionicons name="close" size={18} color="#0F172A" />
+            <Ionicons name="close" size={18} color={colors.text} />
           </TouchableOpacity>
         </View>
 
         {/* Followers / Following Segmented Tabs */}
-        <View className="flex-row bg-slate-100 rounded-2xl p-1 mb-3">
+        <View style={{ flexDirection: 'row', backgroundColor: colors.cardAlt, borderRadius: 16, padding: 4, marginBottom: 12 }}>
           <TouchableOpacity
             onPress={() => setActiveTab('followers')}
-            className={`flex-1 py-2 rounded-xl items-center ${
-              activeTab === 'followers' ? 'bg-white' : ''
-            }`}
+            style={{
+              flex: 1,
+              paddingVertical: 8,
+              borderRadius: 12,
+              alignItems: 'center',
+              backgroundColor: activeTab === 'followers' ? colors.card : 'transparent',
+            }}
           >
             <Text
-              className={`text-xs font-extrabold ${
-                activeTab === 'followers'
-                  ? 'text-chatpie-primary'
-                  : 'text-slate-500'
-              }`}
+              style={{
+                fontSize: 12,
+                fontWeight: '800',
+                color: activeTab === 'followers' ? colors.primary : colors.textMuted,
+              }}
             >
               Followers ({followers.length})
             </Text>
@@ -130,16 +149,20 @@ export default function ConnectionsModal({
 
           <TouchableOpacity
             onPress={() => setActiveTab('following')}
-            className={`flex-1 py-2 rounded-xl items-center ${
-              activeTab === 'following' ? 'bg-white' : ''
-            }`}
+            style={{
+              flex: 1,
+              paddingVertical: 8,
+              borderRadius: 12,
+              alignItems: 'center',
+              backgroundColor: activeTab === 'following' ? colors.card : 'transparent',
+            }}
           >
             <Text
-              className={`text-xs font-extrabold ${
-                activeTab === 'following'
-                  ? 'text-chatpie-primary'
-                  : 'text-slate-500'
-              }`}
+              style={{
+                fontSize: 12,
+                fontWeight: '800',
+                color: activeTab === 'following' ? colors.primary : colors.textMuted,
+              }}
             >
               Following ({following.length})
             </Text>
@@ -147,15 +170,24 @@ export default function ConnectionsModal({
         </View>
 
         {/* Search */}
-        <View className="flex-row items-center bg-slate-100 rounded-full px-3.5 h-10 mb-3">
-          <Ionicons name="search" size={16} color="#64748B" />
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: colors.inputBg,
+            borderRadius: 999,
+            paddingHorizontal: 14,
+            height: 40,
+            marginBottom: 12,
+          }}
+        >
+          <Ionicons name="search" size={16} color={colors.textMuted} />
           <TextInput
-            className="flex-1 ml-2 text-sm text-slate-900"
+            style={{ flex: 1, marginLeft: 8, fontSize: 14, color: colors.text, outlineStyle: 'none' }}
             placeholder="Search people..."
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={colors.textMuted}
             value={query}
             onChangeText={setQuery}
-            style={{ outlineStyle: 'none' }}
           />
         </View>
 
@@ -164,7 +196,7 @@ export default function ConnectionsModal({
         ) : isLocked ? (
           <View className="py-12 items-center">
             <Ionicons name="lock-closed-outline" size={32} color="#94A3B8" />
-            <Text className="text-sm font-bold text-slate-700 mt-2">
+            <Text className="text-sm font-bold text-slate-700 dark:text-slate-200 mt-2">
               This account is private
             </Text>
             <Text className="text-xs text-slate-400 mt-1">
@@ -195,12 +227,12 @@ export default function ConnectionsModal({
                 <Avatar uri={getAvatar(item)} size={44} />
                 <View className="ml-3 flex-1">
                   <View className="flex-row items-center">
-                    <Text className="text-sm font-bold text-slate-900">
+                    <Text className="text-sm font-bold text-slate-900 dark:text-slate-50">
                       {item.name || item.username}
                     </Text>
                     {item.verified ? <VerifiedBadge size={13} /> : null}
                   </View>
-                  <Text className="text-xs text-slate-500">
+                  <Text className="text-xs text-slate-500 dark:text-slate-400">
                     @{item.username}
                   </Text>
                 </View>
