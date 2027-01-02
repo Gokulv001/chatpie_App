@@ -7,7 +7,9 @@ import {
   Modal,
   ActivityIndicator,
   Platform,
+  AppState,
 } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import Avatar from '../../../../components/Avatar';
@@ -22,6 +24,15 @@ import {
 // Module-level active post audio controller so only one post plays at a time
 let activeStopCallback = null;
 const audioPreviewCache = {};
+
+export const stopActivePostAudio = () => {
+  if (activeStopCallback) {
+    try {
+      activeStopCallback();
+    } catch {}
+    activeStopCallback = null;
+  }
+};
 
 let expoAudioCache = undefined;
 const getExpoAudio = () => {
@@ -95,6 +106,9 @@ export default function PostCard({
 
   const webAudioRef = useRef(null);
   const nativePlayerRef = useRef(null);
+  const isFocused = useIsFocused();
+  const isFocusedRef = useRef(isFocused);
+  isFocusedRef.current = isFocused;
 
   const stopAudio = () => {
     if (webAudioRef.current) {
@@ -113,6 +127,31 @@ export default function PostCard({
     }
     setIsPlayingAudio(false);
   };
+
+  // Stop playing automatically when navigating to another tab or screen
+  useEffect(() => {
+    if (!isFocused) {
+      stopAudio();
+      if (activeStopCallback === stopAudio) {
+        activeStopCallback = null;
+      }
+    }
+  }, [isFocused]);
+
+  // Stop playing when app goes to background or screen locks
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') {
+        stopAudio();
+        if (activeStopCallback === stopAudio) {
+          activeStopCallback = null;
+        }
+      }
+    });
+    return () => {
+      sub?.remove?.();
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -145,6 +184,11 @@ export default function PostCard({
       const previewUrl = await resolvePostPreviewUrl(post.audio);
       if (!previewUrl) {
         onToast?.('Audio preview unavailable.', 'info');
+        return;
+      }
+
+      // If user switched tab/page while loading preview, don't start playing
+      if (!isFocusedRef.current) {
         return;
       }
 

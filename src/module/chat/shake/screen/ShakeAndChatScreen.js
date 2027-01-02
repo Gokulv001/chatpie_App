@@ -22,6 +22,13 @@ import { connectSocket } from '../../../../utils/socketClient';
 
 const SHAKE_THRESHOLD = 1.75;
 
+const formatLocalTime = (createdAt, fallback = '') => {
+  if (!createdAt) return fallback;
+  const d = new Date(createdAt);
+  if (Number.isNaN(d.getTime())) return fallback;
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
+
 /**
  * ShareChat-style Ephemeral Shake & Chat:
  * - Two users who shake / tap Shake at the same time auto-connect instantly via Socket.IO.
@@ -372,7 +379,12 @@ export default function ShakeAndChatScreen({ navigation, user }) {
             data={messages}
             keyExtractor={(item) => item.id}
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-            contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 14, gap: 8 }}
+            contentContainerStyle={{
+              paddingHorizontal: 14,
+              paddingTop: 14,
+              paddingBottom: 28,
+              gap: 8,
+            }}
             ListFooterComponent={
               partnerTyping ? (
                 <TypingBubble avatarUri={partnerAvatar} color="#2563EB" />
@@ -412,7 +424,7 @@ export default function ShakeAndChatScreen({ navigation, user }) {
                         isMe ? 'text-white/75' : 'text-gray-400'
                       }`}
                     >
-                      {item.time}
+                      {formatLocalTime(item.createdAt, item.time)}
                     </Text>
                   </View>
                 </View>

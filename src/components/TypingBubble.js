@@ -55,7 +55,7 @@ export default function TypingBubble({ avatarUri = '', color = '#64748B' }) {
   });
 
   return (
-    <View className="flex-row items-end justify-start mt-2 mb-1">
+    <View className="flex-row items-end justify-start mt-2 mb-3">
       {avatarUri ? (
         <Image
           source={{ uri: avatarUri }}

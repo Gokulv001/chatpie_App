@@ -18,7 +18,7 @@ import Toast from '../../../../components/Toast';
 import ConnectionLost from '../../../../components/ConnectionLost';
 import { HomeSkeleton, StorySkeletonRow } from '../../../../components/Skeleton';
 import StoriesBar from '../components/StoriesBar';
-import PostCard from '../components/PostCard';
+import PostCard, { stopActivePostAudio } from '../components/PostCard';
 import StoryViewerModal from '../components/StoryViewerModal';
 import StoryEditorModal from '../components/StoryEditorModal';
 import CommentsModal from '../components/CommentsModal';
@@ -113,8 +113,17 @@ export default function HomeScreen({ navigation, user, unreadChatCount = 0 }) {
   useFocusEffect(
     useCallback(() => {
       loadFeedAndStories();
+      return () => {
+        stopActivePostAudio();
+      };
     }, [loadFeedAndStories])
   );
+
+  useEffect(() => {
+    if (activeStory) {
+      stopActivePostAudio();
+    }
+  }, [activeStory]);
 
   // Real-time Socket.IO listener to show notification dot instantly
   useEffect(() => {

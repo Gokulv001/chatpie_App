@@ -19,6 +19,8 @@ import Toast from '../../../../components/Toast';
 import TypingBubble from '../../../../components/TypingBubble';
 import { ChatMessagesSkeleton } from '../../../../components/Skeleton';
 import { connectSocket } from '../../../../utils/socketClient';
+import { startCallSession } from '../../call/callSession';
+import { downloadPostImage } from '../../../home/feed/utils/downloadPost';
 import {
   deleteMessageApi,
   editMessageApi,
@@ -42,6 +44,13 @@ const DISAPPEAR_OPTIONS = [
   { key: '24h', label: '24h' },
   { key: '7d', label: '7d' },
 ];
+
+const formatLocalTime = (createdAt, fallback = '') => {
+  if (!createdAt) return fallback;
+  const d = new Date(createdAt);
+  if (Number.isNaN(d.getTime())) return fallback;
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
 
 const REACTION_EMOJIS = ['\u2764\uFE0F', '\uD83D\uDE02', '\uD83D\uDC4D', '\uD83D\uDD25', '\uD83D\uDE2E', '\uD83D\uDE22'];
 
@@ -69,6 +78,24 @@ export default function ChatDetailScreen({ route, navigation, user }) {
   const [isMuted, setIsMuted] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
   const [disappearMode, setDisappearMode] = useState('off');
+  const [previewImageMsg, setPreviewImageMsg] = useState(null);
+  const [downloadingImage, setDownloadingImage] = useState(false);
+
+  const handleDownloadChatImage = async () => {
+    if (!previewImageMsg?.mediaUrl || downloadingImage) return;
+    setDownloadingImage(true);
+    try {
+      const result = await downloadPostImage({
+        id: previewImageMsg.id || Date.now(),
+        image: previewImageMsg.mediaUrl,
+      });
+      showToast(`Saved to ${result.path}`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not download image.', 'error');
+    } finally {
+      setDownloadingImage(false);
+    }
+  };
 
   const listRef = useRef(null);
   const typingTimeoutRef = useRef(null);
@@ -76,6 +103,14 @@ export default function ChatDetailScreen({ route, navigation, user }) {
   const showToast = (message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
   };
+
+  useEffect(() => {
+    if (isOtherTyping) {
+      const t = setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 120);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [isOtherTyping]);
 
   useEffect(() => {
     const loadHistory = async () => {
@@ -109,18 +144,32 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         if (msg.conversationId !== conversationId) return;
         setMessages((prev) => {
           if (prev.some((m) => m.id === msg.id)) return prev;
+          // Swap matching optimistic bubble smoothly with the real server message (zero flicker/stuck Sending)
+          if (msg.senderId === myUserId) {
+            const tempIdx = prev.findIndex(
+              (m) =>
+                m.isOptimistic &&
+                m.senderId === myUserId &&
+                m.text === msg.text
+            );
+            if (tempIdx >= 0) {
+              const next = [...prev];
+              next[tempIdx] = msg;
+              return next;
+            }
+          }
           return [...prev, msg];
         });
         if (msg.senderId !== myUserId) {
           markConversationSeenApi(conversationId).catch(() => {});
         }
-        setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+        setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 80);
       });
 
       activeSocket.on('typing_start', ({ conversationId: cId, userId }) => {
         if (cId === conversationId && userId !== myUserId) {
           setIsOtherTyping(true);
-          setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+          setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 80);
         }
       });
 
@@ -275,7 +324,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         const filtered = prev.filter((m) => m.id !== tempId && m.id !== realMsg.id);
         return [...filtered, realMsg];
       });
-      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+      setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 80);
     };
 
     const markFailed = () => {
@@ -401,11 +450,12 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         deliveredTo: [myUserId],
         seenBy: [myUserId],
         time: nowTime,
+        createdAt: new Date().toISOString(),
         localStatus: 'sending',
         isOptimistic: true,
       },
     ]);
-    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
+    setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 50);
 
     await deliverMessage(tempId, clean, replyPayload);
   };
@@ -444,7 +494,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
           prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
         );
       }
-      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+      setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 80);
     } catch (err) {
       showToast(err.message || 'Could not send photo.', 'error');
     } finally {
@@ -516,7 +566,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
 
   const startCall = (callType) => {
     setSettingsOpen(false);
-    navigation.navigate('CallScreen', {
+    startCallSession({
       conversationId,
       otherUser: { ...otherUser, online: otherOnline },
       callType,
@@ -531,6 +581,8 @@ export default function ChatDetailScreen({ route, navigation, user }) {
           .includes(searchText.trim().toLowerCase())
       )
     : messages;
+
+  const reversedMessages = [...visibleMessages].reverse();
 
   const otherAvatar =
     otherUser?.avatar ||
@@ -650,17 +702,22 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         ) : (
           <FlatList
             ref={listRef}
-            data={visibleMessages}
+            data={reversedMessages}
+            inverted
             keyExtractor={(item) => item.id}
-            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-            contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 14, gap: 10 }}
-            ListFooterComponent={
+            contentContainerStyle={{
+              paddingHorizontal: 14,
+              paddingTop: 28,
+              paddingBottom: 14,
+              gap: 10,
+            }}
+            ListHeaderComponent={
               isOtherTyping ? (
                 <TypingBubble avatarUri={otherAvatar} color={themeColor} />
               ) : null
             }
             ListEmptyComponent={
-              <View className="items-center py-20">
+              <View style={{ transform: [{ scaleY: -1 }] }} className="items-center py-20">
                 <Avatar uri={otherAvatar} size={64} />
                 <Text className="text-sm font-bold text-gray-800 mt-3">
                   {otherUser?.name || otherUser?.username}
@@ -672,11 +729,11 @@ export default function ChatDetailScreen({ route, navigation, user }) {
             }
             renderItem={({ item, index }) => {
               const isMe = item.senderId === myUserId;
-              const isLastMessage = index === messages.length - 1;
+              const isLastMessage = index === 0;
               const isLastMyMessage =
                 isMe &&
-                messages
-                  .slice(index + 1)
+                reversedMessages
+                  .slice(0, index)
                   .every((m) => m.senderId !== myUserId);
               const isSeen =
                 isMe &&
@@ -715,7 +772,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                         {item.text}
                       </Text>
                       <Text className="text-[10px] text-gray-400 ml-2">
-                        {item.time}
+                        {formatLocalTime(item.createdAt, item.time)}
                       </Text>
                     </View>
                   </View>
@@ -760,11 +817,17 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                         ) : null}
 
                         {item.mediaUrl ? (
-                          <Image
-                            source={{ uri: item.mediaUrl }}
-                            style={{ width: 220, height: 220, borderRadius: 14 }}
-                            resizeMode="cover"
-                          />
+                          <TouchableOpacity
+                            activeOpacity={0.9}
+                            onPress={() => setPreviewImageMsg(item)}
+                            onLongPress={() => !item.isDeleted && setSelectedMsg(item)}
+                          >
+                            <Image
+                              source={{ uri: item.mediaUrl }}
+                              style={{ width: 220, height: 220, borderRadius: 14 }}
+                              resizeMode="cover"
+                            />
+                          </TouchableOpacity>
                         ) : null}
 
                         {item.text ? (
@@ -800,15 +863,13 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                                 : 'text-gray-400'
                             }`}
                           >
-                            {item.time}
+                            {formatLocalTime(item.createdAt, item.time)}
                           </Text>
                           {isMe && !item.isDeleted && (
                             <Ionicons
                               name={
                                 item.localStatus === 'failed'
                                   ? 'alert-circle'
-                                  : item.localStatus === 'sending'
-                                  ? 'time-outline'
                                   : isDelivered
                                   ? 'checkmark-done'
                                   : 'checkmark'
@@ -858,11 +919,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                   {/* WhatsApp / Instagram-style Sent / Delivered / Seen status under latest sent message */}
                   {isLastMyMessage && !item.isDeleted && item.localStatus !== 'failed' && (
                     <View className="flex-row items-center justify-end mt-1 pr-0.5 gap-1">
-                      {item.localStatus === 'sending' ? (
-                        <Text className="text-[11px] font-medium text-slate-400">
-                          Sending...
-                        </Text>
-                      ) : isSeen ? (
+                      {isSeen ? (
                         <>
                           <Image
                             source={{ uri: otherAvatar }}
@@ -1234,6 +1291,76 @@ export default function ChatDetailScreen({ route, navigation, user }) {
             ) : null}
           </View>
         </TouchableOpacity>
+      </Modal>
+      {/* Full-Screen Chat Image Viewer & Download Modal */}
+      <Modal
+        visible={Boolean(previewImageMsg)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewImageMsg(null)}
+      >
+        <View className="flex-1 bg-black/95 justify-between">
+          <SafeAreaView edges={['top']}>
+            <View className="flex-row items-center justify-between px-4 py-3">
+              <View className="flex-row items-center flex-1 mr-3">
+                <TouchableOpacity
+                  onPress={() => setPreviewImageMsg(null)}
+                  className="w-10 h-10 rounded-full bg-white/15 items-center justify-center mr-3"
+                >
+                  <Ionicons name="close" size={22} color="#FFFFFF" />
+                </TouchableOpacity>
+                <View>
+                  <Text className="text-white text-sm font-bold">
+                    {previewImageMsg?.senderId === myUserId
+                      ? 'You'
+                      : otherUser?.name || otherUser?.username || 'Photo'}
+                  </Text>
+                  <Text className="text-white/65 text-[11px]">
+                    {formatLocalTime(previewImageMsg?.createdAt, previewImageMsg?.time || '')}
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                onPress={handleDownloadChatImage}
+                disabled={downloadingImage}
+                activeOpacity={0.85}
+                className="flex-row items-center bg-chatpie-primary px-4 py-2 rounded-full"
+              >
+                {downloadingImage ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Ionicons name="download-outline" size={16} color="#FFFFFF" />
+                    <Text className="text-white text-xs font-extrabold ml-1.5">
+                      Download
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </SafeAreaView>
+
+          <View className="flex-1 items-center justify-center px-3">
+            {previewImageMsg?.mediaUrl ? (
+              <Image
+                source={{ uri: previewImageMsg.mediaUrl }}
+                style={{ width: '100%', height: '82%' }}
+                resizeMode="contain"
+              />
+            ) : null}
+          </View>
+
+          {previewImageMsg?.text ? (
+            <SafeAreaView edges={['bottom']}>
+              <Text className="text-white text-sm text-center px-6 pb-4">
+                {previewImageMsg.text}
+              </Text>
+            </SafeAreaView>
+          ) : (
+            <View className="h-6" />
+          )}
+        </View>
       </Modal>
     </SafeAreaView>
   );

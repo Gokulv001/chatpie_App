@@ -21,6 +21,7 @@ import ConnectionLost from '../../../../components/ConnectionLost';
 import { FadeInView, PulseDot } from '../../../../components/Motion';
 import { ChatListSkeleton, UserListSkeleton } from '../../../../components/Skeleton';
 import { connectSocket } from '../../../../utils/socketClient';
+import { startCallSession } from '../../call/callSession';
 import {
   fetchConversationsApi,
   searchChatUsersApi,
@@ -583,7 +584,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                   onPress={() => {
                     const target = actionConv;
                     setActionConv(null);
-                    navigation.navigate('CallScreen', {
+                    startCallSession({
                       conversationId: target.conversationId,
                       otherUser: target.user,
                       callType: 'audio',
@@ -602,7 +603,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                   onPress={() => {
                     const target = actionConv;
                     setActionConv(null);
-                    navigation.navigate('CallScreen', {
+                    startCallSession({
                       conversationId: target.conversationId,
                       otherUser: target.user,
                       callType: 'video',

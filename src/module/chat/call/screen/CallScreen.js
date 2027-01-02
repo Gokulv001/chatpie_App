@@ -20,6 +20,11 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 import Avatar from '../../../../components/Avatar';
 import Toast from '../../../../components/Toast';
 import { connectSocket } from '../../../../utils/socketClient';
+import {
+  endCallSession,
+  minimizeCallSession,
+  restoreCallSession,
+} from '../callSession';
 
 const buildIceServers = () => {
   const servers = [
@@ -171,14 +176,16 @@ const formatDuration = (secs) => {
  * - Front/rear camera flip, mic mute, camera toggle, call timer
  * - Zero-crash graceful fallback when running on older APKs without WebRTCModule
  */
-export default function CallScreen({ route, navigation }) {
+export default function CallScreen({ session, route, navigation }) {
+  const params = session || route?.params || {};
   const {
     conversationId = '',
     otherUser = {},
     callType = 'audio',
     direction = 'outgoing',
     callId: initialCallId = '',
-  } = route?.params || {};
+    minimized = false,
+  } = params;
 
   const isVideo = callType === 'video';
   const targetUserId = otherUser?.userId || otherUser?.id || '';
@@ -193,6 +200,17 @@ export default function CallScreen({ route, navigation }) {
   const [videoEnabled, setVideoEnabled] = useState(isVideo);
   const [frontCamera, setFrontCamera] = useState(true);
   const [toast, setToast] = useState(null);
+
+  // Smooth minimize <-> fullscreen animation driver (0 = full screen, 1 = minimized pill)
+  const minAnim = useRef(new Animated.Value(minimized ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(minAnim, {
+      toValue: minimized ? 1 : 0,
+      tension: 65,
+      friction: 10,
+      useNativeDriver: true,
+    }).start();
+  }, [minAnim, minimized]);
 
   // Permissions state
   const [micGranted, setMicGranted] = useState(null);
@@ -262,12 +280,16 @@ export default function CallScreen({ route, navigation }) {
     )}&background=2563EB&color=fff`;
 
   const closeCallScreen = useCallback(() => {
-    if (navigation.canGoBack()) {
+    if (session) {
+      endCallSession();
+      return;
+    }
+    if (navigation?.canGoBack?.()) {
       navigation.goBack();
     } else {
-      navigation.navigate('MainTabs');
+      navigation?.navigate?.('MainTabs');
     }
-  }, [navigation]);
+  }, [navigation, session]);
 
   // Clean up WebRTC peer connection & media tracks
   const cleanupWebRTC = useCallback(() => {
@@ -1190,12 +1212,56 @@ export default function CallScreen({ route, navigation }) {
   const missingPermission =
     micGranted === false || (isVideo && camGranted === false);
 
+  const fullOpacity = minAnim.interpolate({
+    inputRange: [0, 0.7, 1],
+    outputRange: [1, 0.15, 0],
+  });
+  const fullScale = minAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0.88],
+  });
+  const fullTranslateY = minAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -60],
+  });
+  const pillOpacity = minAnim.interpolate({
+    inputRange: [0, 0.4, 1],
+    outputRange: [0, 0.25, 1],
+  });
+  const pillTranslateY = minAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-70, 0],
+  });
+
   return (
-    <View style={{ flex: 1, backgroundColor: '#0F172A' }}>
-      {/* Always-mounted Browser Audio Element for Web Voice/Video Calls */}
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 9999,
+      }}
+    >
+      {/* Always-mounted Browser Audio Element (stays live even while minimized!) */}
       {Platform.OS === 'web' ? (
         <audio ref={remoteAudioRef} autoPlay playsInline style={{ display: 'none' }} />
       ) : null}
+
+      {/* Full-Screen Call Stage (stays mounted so audio/video never drop!) */}
+      <Animated.View
+        pointerEvents={minimized ? 'none' : 'auto'}
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            backgroundColor: '#0F172A',
+            opacity: fullOpacity,
+            transform: [{ translateY: fullTranslateY }, { scale: fullScale }],
+          },
+        ]}
+      >
 
       {/* Full-screen Remote Video Stream (or Fallback Preview / Gradient) */}
       {showRemoteVideo && Platform.OS === 'web' ? (
@@ -1267,10 +1333,11 @@ export default function CallScreen({ route, navigation }) {
       <SafeAreaView className="flex-1 justify-between px-6 py-4">
         <Toast toast={toast} onHide={() => setToast(null)} />
 
-        {/* Top Bar (ChatPie Video/Audio + Call Timer + Live Status) */}
+        {/* Top Bar (Minimize arrow / X keeps call running!) */}
         <View className="flex-row items-start justify-between">
           <TouchableOpacity
-            onPress={handleEndCall}
+            onPress={() => minimizeCallSession()}
+            activeOpacity={0.8}
             className="w-10 h-10 rounded-full bg-black/30 items-center justify-center"
           >
             <Ionicons name="chevron-down" size={22} color="#FFFFFF" />
@@ -1323,16 +1390,23 @@ export default function CallScreen({ route, navigation }) {
             )}
           </View>
 
-          {isVideo && (showRemoteVideo || showLocalWebRTCPip || showFallbackLocalCamera) ? (
+          <View className="flex-row items-center gap-1.5">
+            {isVideo && (showRemoteVideo || showLocalWebRTCPip || showFallbackLocalCamera) ? (
+              <TouchableOpacity
+                onPress={flipCamera}
+                className="w-10 h-10 rounded-full bg-black/30 items-center justify-center"
+              >
+                <Ionicons name="camera-reverse-outline" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity
-              onPress={flipCamera}
+              onPress={() => minimizeCallSession()}
+              activeOpacity={0.8}
               className="w-10 h-10 rounded-full bg-black/30 items-center justify-center"
             >
-              <Ionicons name="camera-reverse-outline" size={20} color="#FFFFFF" />
+              <Ionicons name="close" size={20} color="#FFFFFF" />
             </TouchableOpacity>
-          ) : (
-            <View className="w-10" />
-          )}
+          </View>
         </View>
 
         {/* Floating Local PiP preview when remote video is active */}
@@ -1600,6 +1674,106 @@ export default function CallScreen({ route, navigation }) {
           )}
         </View>
       </SafeAreaView>
+      </Animated.View>
+
+      {/* Smooth Floating Minimized Ongoing-Call Bar (tap anywhere to restore call UI!) */}
+      <Animated.View
+        pointerEvents={minimized ? 'auto' : 'none'}
+        style={{
+          position: 'absolute',
+          top: Platform.OS === 'ios' ? 50 : 14,
+          left: 14,
+          right: 14,
+          alignItems: 'center',
+          opacity: pillOpacity,
+          transform: [{ translateY: pillTranslateY }],
+          zIndex: 10000,
+        }}
+      >
+        <TouchableOpacity
+          onPress={() => restoreCallSession()}
+          activeOpacity={0.92}
+          style={{
+            width: '100%',
+            maxWidth: 460,
+            borderRadius: 999,
+            overflow: 'hidden',
+            shadowColor: '#2563EB',
+            shadowOffset: { width: 0, height: 8 },
+            shadowOpacity: 0.35,
+            shadowRadius: 16,
+            elevation: 10,
+          }}
+        >
+          <LinearGradient
+            colors={['#1E3A8A', '#2563EB', '#0EA5E9']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingVertical: 8,
+              paddingLeft: 10,
+              paddingRight: 10,
+            }}
+          >
+            <Avatar uri={otherAvatar} size={36} online />
+
+            <View className="flex-1 ml-2.5 mr-2">
+              <Text numberOfLines={1} className="text-white text-xs font-extrabold">
+                {otherUser?.name || otherUser?.username || 'Ongoing Call'}
+              </Text>
+              <View className="flex-row items-center mt-0.5">
+                <View
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor: '#4ADE80',
+                    marginRight: 5,
+                  }}
+                />
+                <Text className="text-blue-100 text-[10px] font-bold">
+                  {status === 'connected'
+                    ? `${getStatusText()} · Tap to return`
+                    : `${getStatusText()} · Ongoing`}
+                </Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              onPress={(e) => {
+                e?.stopPropagation?.();
+                toggleMute();
+              }}
+              className={`w-9 h-9 rounded-full items-center justify-center mr-1.5 ${
+                muted ? 'bg-white' : 'bg-white/20'
+              }`}
+            >
+              <Ionicons
+                name={muted ? 'mic-off' : 'mic'}
+                size={17}
+                color={muted ? '#0F172A' : '#FFFFFF'}
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={(e) => {
+                e?.stopPropagation?.();
+                handleEndCall();
+              }}
+              className="w-9 h-9 rounded-full bg-red-500 items-center justify-center"
+            >
+              <Ionicons
+                name="call"
+                size={16}
+                color="#FFFFFF"
+                style={{ transform: [{ rotate: '135deg' }] }}
+              />
+            </TouchableOpacity>
+          </LinearGradient>
+        </TouchableOpacity>
+      </Animated.View>
     </View>
   );
 }

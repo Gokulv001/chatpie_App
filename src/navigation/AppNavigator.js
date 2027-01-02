@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { getToken, removeToken } from '../api/axiosInstance';
@@ -13,6 +14,11 @@ import AuthNavigator from './AuthNavigator';
 import MainTabNavigator from './MainTabNavigator';
 import ChatDetailScreen from '../module/chat/inbox/screen/ChatDetailScreen';
 import CallScreen from '../module/chat/call/screen/CallScreen';
+import {
+  endCallSession,
+  startCallSession,
+  subscribeCallSession,
+} from '../module/chat/call/callSession';
 import ShakeAndChatScreen from '../module/chat/shake/screen/ShakeAndChatScreen';
 import NotificationsScreen from '../module/notifications/activity/screen/NotificationsScreen';
 import EditProfileScreen from '../module/profile/user/screen/EditProfileScreen';
@@ -42,7 +48,13 @@ const normalizeUser = (userData = {}) => ({
 export default function AppNavigator() {
   const [user, setUser] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [activeCall, setActiveCall] = useState(null);
   const navRef = useRef(null);
+
+  // Keep active call overlay alive across all screens (minimize / restore)
+  useEffect(() => {
+    return subscribeCallSession(setActiveCall);
+  }, []);
 
   useEffect(() => {
     const restoreSession = async () => {
@@ -75,7 +87,7 @@ export default function AppNavigator() {
       activeSocket.off('incoming_call');
       activeSocket.on('incoming_call', (payload) => {
         if (!payload?.fromUser) return;
-        navRef.current?.navigate('CallScreen', {
+        startCallSession({
           conversationId: payload.conversationId || '',
           otherUser: payload.fromUser,
           callType: payload.callType || 'audio',
@@ -117,6 +129,7 @@ export default function AppNavigator() {
     } catch {
       // Always continue to login even if /signout API fails or returns 401
     } finally {
+      endCallSession();
       await removeToken();
       disconnectSocket();
       setUser(null);
@@ -132,53 +145,55 @@ export default function AppNavigator() {
   }
 
   return (
-    <NavigationContainer ref={navRef}>
-      {user ? (
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="MainTabs">
-            {(props) => (
-              <MainTabNavigator
-                {...props}
-                user={user}
-                onSignOut={handleSignOut}
-              />
-            )}
-          </Stack.Screen>
-          <Stack.Screen name="ChatDetail">
-            {(props) => <ChatDetailScreen {...props} user={user} />}
-          </Stack.Screen>
-          <Stack.Screen
-            name="CallScreen"
-            component={CallScreen}
-            options={{ animation: 'fade' }}
-          />
-          <Stack.Screen name="ShakeAndChat">
-            {(props) => <ShakeAndChatScreen {...props} user={user} />}
-          </Stack.Screen>
-          <Stack.Screen name="Notifications" component={NotificationsScreen} />
-          <Stack.Screen name="EditProfile">
-            {(props) => (
-              <EditProfileScreen
-                {...props}
-                user={user}
-                onUpdateProfile={handleUpdateProfile}
-              />
-            )}
-          </Stack.Screen>
-          <Stack.Screen name="Settings">
-            {(props) => (
-              <SettingsScreen
-                {...props}
-                user={user}
-                onSignOut={handleSignOut}
-              />
-            )}
-          </Stack.Screen>
-          <Stack.Screen name="UserProfile" component={UserProfileScreen} />
-        </Stack.Navigator>
-      ) : (
-        <AuthNavigator onSignIn={handleSignIn} onSignUp={handleSignUp} />
-      )}
-    </NavigationContainer>
+    <View style={{ flex: 1 }}>
+      <NavigationContainer ref={navRef}>
+        {user ? (
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="MainTabs">
+              {(props) => (
+                <MainTabNavigator
+                  {...props}
+                  user={user}
+                  onSignOut={handleSignOut}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="ChatDetail">
+              {(props) => <ChatDetailScreen {...props} user={user} />}
+            </Stack.Screen>
+            <Stack.Screen name="ShakeAndChat">
+              {(props) => <ShakeAndChatScreen {...props} user={user} />}
+            </Stack.Screen>
+            <Stack.Screen name="Notifications" component={NotificationsScreen} />
+            <Stack.Screen name="EditProfile">
+              {(props) => (
+                <EditProfileScreen
+                  {...props}
+                  user={user}
+                  onUpdateProfile={handleUpdateProfile}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Settings">
+              {(props) => (
+                <SettingsScreen
+                  {...props}
+                  user={user}
+                  onSignOut={handleSignOut}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="UserProfile" component={UserProfileScreen} />
+          </Stack.Navigator>
+        ) : (
+          <AuthNavigator onSignIn={handleSignIn} onSignUp={handleSignUp} />
+        )}
+      </NavigationContainer>
+
+      {/* Persistent Global Call Overlay (stays alive while minimized!) */}
+      {user && activeCall ? (
+        <CallScreen key={activeCall.sessionKey} session={activeCall} />
+      ) : null}
+    </View>
   );
 }
