@@ -53,19 +53,42 @@ export default function SplashOverlay({ onFinish }) {
   const textTranslateY = useRef(new Animated.Value(18)).current;
   const barProgress = useRef(new Animated.Value(0)).current;
   const [percent, setPercent] = useState(0);
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
+  const finishedRef = useRef(false);
+
+  const finishOnce = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    onFinishRef.current?.();
+  };
 
   useEffect(() => {
-    const listenerId = barProgress.addListener(({ value }) => {
-      const next = Math.min(100, Math.max(0, Math.round(value * 100)));
+    const startTime = Date.now();
+    const totalMs = 1750;
+    const tick = setInterval(() => {
+      const ratio = Math.min(1, (Date.now() - startTime) / totalMs);
+      const next = Math.round(ratio * 100);
       setPercent(next);
+      if (ratio >= 1) clearInterval(tick);
+    }, 32);
+
+    const progressAnim = Animated.timing(barProgress, {
+      toValue: 1,
+      duration: totalMs,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
     });
+    progressAnim.start();
+
     return () => {
-      barProgress.removeListener(listenerId);
+      clearInterval(tick);
+      progressAnim.stop();
     };
   }, [barProgress]);
 
   useEffect(() => {
-    Animated.sequence([
+    const seq = Animated.sequence([
       // 1. Separate ring segments + particles fly in from all sides & spin to join
       Animated.parallel([
         ...segmentAnims.map((anim, i) =>
@@ -109,7 +132,7 @@ export default function SplashOverlay({ onFinish }) {
         ]),
       ]),
 
-      // 2. Snap into crisp final logo + halo ripple + wordmark enters
+      // 2. Snap into crisp final logo + halo ripple + wordmark enters (100% native driver)
       Animated.parallel([
         Animated.timing(finalIconOpacity, {
           toValue: 1,
@@ -145,37 +168,30 @@ export default function SplashOverlay({ onFinish }) {
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
-        Animated.timing(barProgress, {
-          toValue: 1,
-          duration: 650,
-          easing: Easing.inOut(Easing.cubic),
-          useNativeDriver: false,
-        }),
       ]),
 
       // 3. Smooth fade-out into live app
-      Animated.delay(220),
+      Animated.delay(320),
       Animated.timing(containerOpacity, {
         toValue: 0,
-        duration: 320,
+        duration: 340,
         useNativeDriver: true,
       }),
-    ]).start(() => onFinish?.());
-  }, [
-    barProgress,
-    bubbleOpacity,
-    bubbleScale,
-    containerOpacity,
-    finalIconOpacity,
-    haloOpacity,
-    haloScale,
-    onFinish,
-    particleAnims,
-    ringRotate,
-    segmentAnims,
-    textOpacity,
-    textTranslateY,
-  ]);
+    ]);
+
+    seq.start(({ finished }) => {
+      if (finished) finishOnce();
+    });
+
+    // Guaranteed fallback finish after full splash animation completes
+    const safetyTimer = setTimeout(finishOnce, 2900);
+
+    return () => {
+      clearTimeout(safetyTimer);
+      seq.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const spin = ringRotate.interpolate({
     inputRange: [0, 1],

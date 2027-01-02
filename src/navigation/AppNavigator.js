@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { getToken, removeToken } from '../api/axiosInstance';
@@ -28,6 +29,7 @@ import SettingsScreen from '../module/profile/user/screen/SettingsScreen';
 import UserProfileScreen from '../module/profile/user/screen/UserProfileScreen';
 
 const Stack = createNativeStackNavigator();
+const CACHED_USER_KEY = 'chatpie_cached_user';
 
 const normalizeUser = (userData = {}) => ({
   userId: userData.userId || userData.id || '',
@@ -63,14 +65,40 @@ export default function AppNavigator() {
     const restoreSession = async () => {
       try {
         const token = await getToken();
-        if (token) {
-          const res = await getMeApi();
-          if (res?.success && res?.user) {
-            setUser(normalizeUser(res.user));
-          }
+        if (!token) {
+          await AsyncStorage.removeItem(CACHED_USER_KEY).catch(() => {});
+          return;
         }
-      } catch {
-        await removeToken();
+
+        // Instant hydrate from cache so reload NEVER flashes the login screen
+        try {
+          const cachedRaw = await AsyncStorage.getItem(CACHED_USER_KEY);
+          if (cachedRaw) {
+            const cachedUser = JSON.parse(cachedRaw);
+            if (cachedUser?.userId) {
+              setUser(normalizeUser(cachedUser));
+            }
+          }
+        } catch {}
+
+        // Refresh latest profile from server
+        const res = await getMeApi();
+        if (res?.success && res?.user) {
+          const normalized = normalizeUser(res.user);
+          setUser(normalized);
+          await AsyncStorage.setItem(
+            CACHED_USER_KEY,
+            JSON.stringify(normalized)
+          ).catch(() => {});
+        }
+      } catch (err) {
+        // Only log out on explicit 401 Unauthorized — never on network/timeout hiccups
+        const status = err?.response?.status || err?.status;
+        if (status === 401) {
+          await removeToken();
+          await AsyncStorage.removeItem(CACHED_USER_KEY).catch(() => {});
+          setUser(null);
+        }
       } finally {
         setCheckingSession(false);
       }
@@ -117,11 +145,15 @@ export default function AppNavigator() {
   }, [user?.userId]);
 
   const handleSignIn = (userData = {}) => {
-    setUser(normalizeUser(userData));
+    const normalized = normalizeUser(userData);
+    setUser(normalized);
+    AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(normalized)).catch(() => {});
   };
 
   const handleSignUp = (userData = {}) => {
-    setUser(normalizeUser(userData));
+    const normalized = normalizeUser(userData);
+    setUser(normalized);
+    AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(normalized)).catch(() => {});
   };
 
   const handleSignOut = async () => {
@@ -137,13 +169,19 @@ export default function AppNavigator() {
     } finally {
       endCallSession();
       await removeToken();
+      await AsyncStorage.removeItem(CACHED_USER_KEY).catch(() => {});
       disconnectSocket();
       setUser(null);
     }
   };
 
   const handleUpdateProfile = (updates) => {
-    setUser((prev) => (prev ? normalizeUser({ ...prev, ...updates }) : prev));
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = normalizeUser({ ...prev, ...updates });
+      AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
   };
 
   if (checkingSession) {

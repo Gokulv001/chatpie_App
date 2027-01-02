@@ -26,6 +26,10 @@ function RootShell() {
     }
   }, []);
 
+  const handleSplashFinish = useCallback(() => {
+    setShowSplash(false);
+  }, []);
+
   return (
     <View
       style={{ flex: 1, backgroundColor: showSplash ? '#FFFFFF' : colors.bg }}
@@ -33,9 +37,7 @@ function RootShell() {
     >
       <StatusBar style={showSplash ? 'dark' : isDark ? 'light' : 'dark'} />
       <AppNavigator />
-      {showSplash ? (
-        <SplashOverlay onFinish={() => setShowSplash(false)} />
-      ) : null}
+      {showSplash ? <SplashOverlay onFinish={handleSplashFinish} /> : null}
     </View>
   );
 }
