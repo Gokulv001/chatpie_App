@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import Avatar from '../../../../components/Avatar';
 import VerifiedBadge from '../../../../components/VerifiedBadge';
 import { FadeInView } from '../../../../components/Motion';
@@ -17,6 +18,54 @@ import {
   recordDownloadPostApi,
   recordSharePostApi,
 } from '../api/feedApi';
+
+// Module-level active post audio controller so only one post plays at a time
+let activeStopCallback = null;
+const audioPreviewCache = {};
+
+let expoAudioCache = undefined;
+const getExpoAudio = () => {
+  if (expoAudioCache !== undefined) return expoAudioCache;
+  if (Platform.OS === 'web') {
+    expoAudioCache = null;
+    return null;
+  }
+  try {
+    const hasNative =
+      typeof requireOptionalNativeModule === 'function' &&
+      Boolean(requireOptionalNativeModule('ExpoAudio'));
+    if (!hasNative) {
+      expoAudioCache = null;
+      return null;
+    }
+    const mod = require('expo-audio');
+    expoAudioCache = typeof mod?.createAudioPlayer === 'function' ? mod : null;
+  } catch {
+    expoAudioCache = null;
+  }
+  return expoAudioCache;
+};
+
+const resolvePostPreviewUrl = async (audio) => {
+  if (audio?.previewUrl) return audio.previewUrl;
+  const key = `${audio?.title || ''}|${audio?.artist || ''}`;
+  if (audioPreviewCache[key]) return audioPreviewCache[key];
+  try {
+    const term = `${audio?.title || ''} ${audio?.artist || ''}`.trim();
+    if (!term) return '';
+    const res = await fetch(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(
+        term
+      )}&media=music&entity=song&country=IN&limit=1`
+    );
+    const json = await res.json();
+    const url = json?.results?.[0]?.previewUrl || '';
+    if (url) audioPreviewCache[key] = url;
+    return url;
+  } catch {
+    return '';
+  }
+};
 
 const REPORT_REASONS = [
   'Spam or misleading',
@@ -41,6 +90,91 @@ export default function PostCard({
   const [menuVisible, setMenuVisible] = useState(false);
   const [reportMode, setReportMode] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [loadingAudio, setLoadingAudio] = useState(false);
+
+  const webAudioRef = useRef(null);
+  const nativePlayerRef = useRef(null);
+
+  const stopAudio = () => {
+    if (webAudioRef.current) {
+      try {
+        webAudioRef.current.pause?.();
+        webAudioRef.current.src = '';
+      } catch {}
+      webAudioRef.current = null;
+    }
+    if (nativePlayerRef.current) {
+      try {
+        nativePlayerRef.current.pause?.();
+        nativePlayerRef.current.remove?.();
+      } catch {}
+      nativePlayerRef.current = null;
+    }
+    setIsPlayingAudio(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (activeStopCallback === stopAudio) {
+        activeStopCallback = null;
+      }
+      stopAudio();
+    };
+  }, []);
+
+  const handleToggleAudio = async () => {
+    if (!post?.audio?.title || loadingAudio) return;
+
+    // If currently playing -> Mute / Stop
+    if (isPlayingAudio) {
+      stopAudio();
+      if (activeStopCallback === stopAudio) activeStopCallback = null;
+      return;
+    }
+
+    // Stop any other post's audio first
+    if (activeStopCallback && activeStopCallback !== stopAudio) {
+      try {
+        activeStopCallback();
+      } catch {}
+    }
+
+    setLoadingAudio(true);
+    try {
+      const previewUrl = await resolvePostPreviewUrl(post.audio);
+      if (!previewUrl) {
+        onToast?.('Audio preview unavailable.', 'info');
+        return;
+      }
+
+      if (Platform.OS === 'web' && typeof window !== 'undefined' && window.Audio) {
+        const audioEl = new window.Audio(previewUrl);
+        audioEl.loop = true;
+        audioEl.volume = 0.85;
+        webAudioRef.current = audioEl;
+        await audioEl.play();
+        activeStopCallback = stopAudio;
+        setIsPlayingAudio(true);
+      } else {
+        const expoAudio = getExpoAudio();
+        if (expoAudio?.createAudioPlayer) {
+          const player = expoAudio.createAudioPlayer({ uri: previewUrl });
+          player.loop = true;
+          nativePlayerRef.current = player;
+          player.play?.();
+          activeStopCallback = stopAudio;
+          setIsPlayingAudio(true);
+        } else {
+          onToast?.('Rebuild Android APK to play post audio on mobile.', 'info');
+        }
+      }
+    } catch {
+      onToast?.('Could not play audio.', 'error');
+    } finally {
+      setLoadingAudio(false);
+    }
+  };
 
   const handleImagePress = () => {
     const now = Date.now();
@@ -172,18 +306,45 @@ export default function PostCard({
           </View>
         ) : null}
 
-        {/* Floating Tamil / Trending Audio pill */}
+        {/* Floating Tamil / Trending Audio pill (tap to Play / Mute) */}
         {post.audio?.title ? (
-          <View className="absolute bottom-3 left-3 max-w-[82%] flex-row items-center bg-black/60 px-3 py-1.5 rounded-full">
-            <Ionicons name="musical-notes" size={12} color="#38BDF8" />
-            <Text
-              numberOfLines={1}
-              className="text-white text-[11px] font-bold ml-1.5"
+          <>
+            <TouchableOpacity
+              onPress={handleToggleAudio}
+              activeOpacity={0.85}
+              className="absolute bottom-3 left-3 max-w-[74%] flex-row items-center bg-black/60 px-3 py-1.5 rounded-full"
             >
-              {post.audio.title}
-              {post.audio.artist ? ` · ${post.audio.artist}` : ''}
-            </Text>
-          </View>
+              <Ionicons
+                name={isPlayingAudio ? 'volume-high' : 'musical-notes'}
+                size={12}
+                color={isPlayingAudio ? '#4ADE80' : '#38BDF8'}
+              />
+              <Text
+                numberOfLines={1}
+                className="text-white text-[11px] font-bold ml-1.5"
+              >
+                {post.audio.title}
+                {post.audio.artist ? ` · ${post.audio.artist}` : ''}
+              </Text>
+            </TouchableOpacity>
+
+            {/* Bottom-right Instagram-style Play / Mute Speaker Toggle */}
+            <TouchableOpacity
+              onPress={handleToggleAudio}
+              activeOpacity={0.85}
+              className="absolute bottom-3 right-3 w-8 h-8 rounded-full bg-black/65 border border-white/20 items-center justify-center"
+            >
+              {loadingAudio ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons
+                  name={isPlayingAudio ? 'volume-high' : 'volume-mute'}
+                  size={15}
+                  color={isPlayingAudio ? '#4ADE80' : '#FFFFFF'}
+                />
+              )}
+            </TouchableOpacity>
+          </>
         ) : null}
 
         {showBigHeart && (
