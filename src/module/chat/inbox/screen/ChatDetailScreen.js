@@ -689,6 +689,40 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                   Array.isArray(item.deliveredTo) &&
                   item.deliveredTo.some((id) => id !== myUserId));
 
+              // Instagram / WhatsApp-style centered Call Log Pill (started / ended / missed)
+              if (item.type === 'call') {
+                const lower = String(item.text || '').toLowerCase();
+                const isVideoLog = lower.includes('video');
+                const isMissed = lower.includes('missed');
+                return (
+                  <View className="items-center my-1.5">
+                    <View
+                      className={`flex-row items-center px-3.5 py-1.5 rounded-full border ${
+                        isMissed
+                          ? 'bg-red-50 border-red-200'
+                          : 'bg-white border-gray-200/80'
+                      }`}
+                    >
+                      <Ionicons
+                        name={isVideoLog ? 'videocam' : 'call'}
+                        size={13}
+                        color={isMissed ? '#EF4444' : '#2563EB'}
+                      />
+                      <Text
+                        className={`text-xs font-bold ml-1.5 ${
+                          isMissed ? 'text-red-600' : 'text-slate-700'
+                        }`}
+                      >
+                        {item.text}
+                      </Text>
+                      <Text className="text-[10px] text-gray-400 ml-2">
+                        {item.time}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              }
+
               return (
                 <View>
                   <TouchableOpacity

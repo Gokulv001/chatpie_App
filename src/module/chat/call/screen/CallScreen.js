@@ -1070,6 +1070,8 @@ export default function CallScreen({ route, navigation }) {
       targetUserId,
       callId: callIdRef.current,
       conversationId,
+      duration: elapsed,
+      callType,
     });
     setStatus('ended');
     closeCallScreen();
