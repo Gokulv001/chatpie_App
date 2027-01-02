@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Accelerometer } from 'expo-sensors';
 import Avatar from '../../../../components/Avatar';
 import Toast from '../../../../components/Toast';
+import TypingBubble from '../../../../components/TypingBubble';
 import VerifiedBadge from '../../../../components/VerifiedBadge';
 import { connectSocket } from '../../../../utils/socketClient';
 
@@ -149,7 +150,10 @@ export default function ShakeAndChatScreen({ navigation, user }) {
       });
 
       activeSocket.on('shake_typing_start', ({ roomId: rId }) => {
-        if (rId === roomIdRef.current) setPartnerTyping(true);
+        if (rId === roomIdRef.current) {
+          setPartnerTyping(true);
+          setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+        }
       });
 
       activeSocket.on('shake_typing_stop', ({ roomId: rId }) => {
@@ -369,6 +373,11 @@ export default function ShakeAndChatScreen({ navigation, user }) {
             keyExtractor={(item) => item.id}
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
             contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 14, gap: 8 }}
+            ListFooterComponent={
+              partnerTyping ? (
+                <TypingBubble avatarUri={partnerAvatar} color="#2563EB" />
+              ) : null
+            }
             ListEmptyComponent={
               <View className="items-center py-16">
                 <Avatar uri={partnerAvatar} size={64} online />

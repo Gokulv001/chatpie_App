@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import Avatar from '../../../../components/Avatar';
 import Toast from '../../../../components/Toast';
+import TypingBubble from '../../../../components/TypingBubble';
 import { connectSocket } from '../../../../utils/socketClient';
 import {
   deleteMessageApi,
@@ -117,6 +118,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
       activeSocket.on('typing_start', ({ conversationId: cId, userId }) => {
         if (cId === conversationId && userId !== myUserId) {
           setIsOtherTyping(true);
+          setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
         }
       });
 
@@ -126,13 +128,31 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         }
       });
 
+      activeSocket.on('message_delivered', ({ conversationId: cId, userId }) => {
+        if (cId === conversationId && userId !== myUserId) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.deliveredTo?.includes(userId)
+                ? m
+                : { ...m, deliveredTo: [...(m.deliveredTo || []), userId] }
+            )
+          );
+        }
+      });
+
       activeSocket.on('message_seen', ({ conversationId: cId, userId }) => {
         if (cId === conversationId && userId !== myUserId) {
           setMessages((prev) =>
             prev.map((m) =>
               m.seenBy?.includes(userId)
                 ? m
-                : { ...m, seenBy: [...(m.seenBy || []), userId] }
+                : {
+                    ...m,
+                    deliveredTo: m.deliveredTo?.includes(userId)
+                      ? m.deliveredTo
+                      : [...(m.deliveredTo || []), userId],
+                    seenBy: [...(m.seenBy || []), userId],
+                  }
             )
           );
         }
@@ -177,6 +197,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         activeSocket.off('receive_message');
         activeSocket.off('typing_start');
         activeSocket.off('typing_stop');
+        activeSocket.off('message_delivered');
         activeSocket.off('message_seen');
         activeSocket.off('message_reaction');
         activeSocket.off('message_edit');
@@ -512,6 +533,11 @@ export default function ChatDetailScreen({ route, navigation, user }) {
             keyExtractor={(item) => item.id}
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
             contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 14, gap: 10 }}
+            ListFooterComponent={
+              isOtherTyping ? (
+                <TypingBubble avatarUri={otherAvatar} color={themeColor} />
+              ) : null
+            }
             ListEmptyComponent={
               <View className="items-center py-20">
                 <Avatar uri={otherAvatar} size={64} />
@@ -535,6 +561,11 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                 isMe &&
                 Array.isArray(item.seenBy) &&
                 item.seenBy.some((id) => id !== myUserId);
+              const isDelivered =
+                isSeen ||
+                (isMe &&
+                  Array.isArray(item.deliveredTo) &&
+                  item.deliveredTo.some((id) => id !== myUserId));
 
               return (
                 <View>
@@ -618,7 +649,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                           </Text>
                           {isMe && !item.isDeleted && (
                             <Ionicons
-                              name={isSeen ? 'checkmark-done' : 'checkmark'}
+                              name={isDelivered ? 'checkmark-done' : 'checkmark'}
                               size={13}
                               color={isSeen ? '#BAE6FD' : 'rgba(255,255,255,0.75)'}
                             />
@@ -641,7 +672,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                     </View>
                   </TouchableOpacity>
 
-                  {/* Instagram-style Seen / Sent status under latest sent message */}
+                  {/* WhatsApp / Instagram-style Sent / Delivered / Seen status under latest sent message */}
                   {isLastMyMessage && !item.isDeleted && (
                     <View className="flex-row items-center justify-end mt-1 pr-0.5 gap-1">
                       {isSeen ? (
@@ -655,10 +686,14 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                               backgroundColor: '#E2E8F0',
                             }}
                           />
-                          <Text className="text-[11px] font-semibold text-slate-500">
+                          <Text className="text-[11px] font-semibold text-sky-600">
                             Seen
                           </Text>
                         </>
+                      ) : isDelivered ? (
+                        <Text className="text-[11px] font-medium text-slate-500">
+                          Delivered
+                        </Text>
                       ) : isLastMessage ? (
                         <Text className="text-[11px] font-medium text-slate-400">
                           Sent
