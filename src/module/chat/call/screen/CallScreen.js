@@ -89,6 +89,32 @@ const getWebRTC = () => {
   return webrtcCache;
 };
 
+const RINGTONE_SOURCE = require('../../../../../assets/ringtone.mp3');
+
+// Safe lazy loader for expo-audio (custom incoming ringtone on Android/iOS)
+let expoAudioCache = undefined;
+const getExpoAudio = () => {
+  if (expoAudioCache !== undefined) return expoAudioCache;
+  if (Platform.OS === 'web') {
+    expoAudioCache = null;
+    return null;
+  }
+  try {
+    const hasNative =
+      typeof requireOptionalNativeModule === 'function' &&
+      Boolean(requireOptionalNativeModule('ExpoAudio'));
+    if (!hasNative) {
+      expoAudioCache = null;
+      return null;
+    }
+    const mod = require('expo-audio');
+    expoAudioCache = typeof mod?.createAudioPlayer === 'function' ? mod : null;
+  } catch {
+    expoAudioCache = null;
+  }
+  return expoAudioCache;
+};
+
 // Safe lazy loader for react-native-incall-manager (real Android/iOS speakerphone routing)
 let inCallManagerCache = undefined;
 const getInCallManager = () => {
@@ -194,6 +220,9 @@ export default function CallScreen({ route, navigation }) {
   const remoteStreamObjRef = useRef(null);
   const frontCameraRef = useRef(true);
   const hasStartedCallRef = useRef(false);
+  const hasCreatedOfferRef = useRef(false);
+  const reconnectTimerRef = useRef(null);
+  const hasRestartedIceRef = useRef(false);
   const pendingIceRef = useRef([]);
   const pendingOfferRef = useRef(null);
 
@@ -251,6 +280,12 @@ export default function CallScreen({ route, navigation }) {
         });
         localStreamRef.current = null;
       }
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      hasRestartedIceRef.current = false;
+      hasCreatedOfferRef.current = false;
       if (pcRef.current) {
         pcRef.current.close();
         pcRef.current = null;
@@ -453,38 +488,94 @@ export default function CallScreen({ route, navigation }) {
 
       pc.oniceconnectionstatechange = () => {
         console.log('[Call] ICE state:', pc.iceConnectionState);
-        if (
-          pc.iceConnectionState === 'connected' ||
-          pc.iceConnectionState === 'completed'
-        ) {
+        const state = pc.iceConnectionState;
+
+        if (state === 'connected' || state === 'completed') {
+          if (reconnectTimerRef.current) {
+            clearTimeout(reconnectTimerRef.current);
+            reconnectTimerRef.current = null;
+          }
+          hasRestartedIceRef.current = false;
           setMediaState('live');
-        } else if (pc.iceConnectionState === 'checking') {
+          return;
+        }
+
+        if (state === 'checking') {
           setMediaState('connecting');
-        } else if (pc.iceConnectionState === 'failed') {
-          setMediaState('failed');
-          try {
-            pc.restartIce?.();
-          } catch {}
-          setToast({
-            message: 'Direct audio/video blocked by mobile network. Try same Wi-Fi or add a TURN server.',
-            type: 'error',
-            id: Date.now(),
-          });
+          return;
+        }
+
+        if (state === 'disconnected') {
+          setMediaState('reconnecting');
+          if (!reconnectTimerRef.current) {
+            reconnectTimerRef.current = setTimeout(() => {
+              reconnectTimerRef.current = null;
+              if (pcRef.current?.iceConnectionState === 'disconnected') {
+                setMediaState('failed');
+                setStatus('ended');
+                cleanupWebRTC();
+                setToast({
+                  message: 'Call ended · Connection lost',
+                  type: 'info',
+                  id: Date.now(),
+                });
+                setTimeout(() => closeCallScreen(), 1200);
+              }
+            }, 9000);
+          }
+          return;
+        }
+
+        if (state === 'failed') {
+          // Attempt ONE silent ICE restart before ending cleanly
+          if (!hasRestartedIceRef.current) {
+            hasRestartedIceRef.current = true;
+            setMediaState('reconnecting');
+            try {
+              pc.restartIce?.();
+            } catch {}
+            if (!reconnectTimerRef.current) {
+              reconnectTimerRef.current = setTimeout(() => {
+                reconnectTimerRef.current = null;
+                const s = pcRef.current?.iceConnectionState;
+                if (s !== 'connected' && s !== 'completed') {
+                  setMediaState('failed');
+                  setStatus('ended');
+                  cleanupWebRTC();
+                  setToast({
+                    message: 'Call ended · Poor connection',
+                    type: 'info',
+                    id: Date.now(),
+                  });
+                  setTimeout(() => closeCallScreen(), 1200);
+                }
+              }, 8000);
+            }
+          } else {
+            setMediaState('failed');
+            setStatus('ended');
+            cleanupWebRTC();
+            setToast({
+              message: 'Call ended · Poor connection',
+              type: 'info',
+              id: Date.now(),
+            });
+            setTimeout(() => closeCallScreen(), 1200);
+          }
         }
       };
 
       pc.onconnectionstatechange = () => {
         console.log('[Call] Connection state:', pc.connectionState);
         if (pc.connectionState === 'connected') {
+          if (reconnectTimerRef.current) {
+            clearTimeout(reconnectTimerRef.current);
+            reconnectTimerRef.current = null;
+          }
           setStatus('connected');
           setMediaState('live');
-        } else if (pc.connectionState === 'failed') {
-          setMediaState('failed');
-          setToast({
-            message: 'Connection lost. Check your internet.',
-            type: 'error',
-            id: Date.now(),
-          });
+        } else if (pc.connectionState === 'disconnected') {
+          setMediaState('reconnecting');
         }
       };
 
@@ -554,7 +645,9 @@ export default function CallScreen({ route, navigation }) {
     };
   }, [pulse1, pulse2, status]);
 
-  // Real-time ringing sound (Web Audio API ringtone/ringback) + Vibration (mobile)
+  // Real-time ringing sound:
+  // - Incoming call: plays custom Catwoman BGM (assets/ringtone.mp3) on Web & Mobile + Vibration
+  // - Outgoing call: plays soft ringback tone on Web
   useEffect(() => {
     const shouldRing =
       status === 'calling' || status === 'ringing' || status === 'incoming';
@@ -567,17 +660,62 @@ export default function CallScreen({ route, navigation }) {
       return undefined;
     }
 
-    // Mobile haptic ring for incoming calls
-    if (Platform.OS !== 'web' && status === 'incoming') {
-      try {
-        Vibration.vibrate([0, 650, 450, 650], true);
-      } catch {}
-    }
-
-    // Browser Web Audio API synthesized ringback / incoming chime (zero external files)
+    let htmlRingtone = null;
+    let nativePlayer = null;
     let ctx = null;
     let intervalId = null;
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    let usedInCallRing = false;
+
+    if (status === 'incoming') {
+      // Mobile haptic vibration alongside ringtone
+      if (Platform.OS !== 'web') {
+        try {
+          Vibration.vibrate([0, 650, 450, 650], true);
+        } catch {}
+
+        // Play custom Catwoman BGM ringtone via expo-audio (when compiled into binary)
+        const expoAudio = getExpoAudio();
+        if (expoAudio?.createAudioPlayer) {
+          try {
+            nativePlayer = expoAudio.createAudioPlayer(RINGTONE_SOURCE);
+            nativePlayer.loop = true;
+            nativePlayer.play?.();
+          } catch {
+            nativePlayer = null;
+          }
+        } else {
+          // Fallback for older APKs without expo-audio compiled yet
+          const inCall = getInCallManager();
+          if (inCall?.startRingtone) {
+            try {
+              inCall.startRingtone('_DEFAULT_');
+              usedInCallRing = true;
+            } catch {}
+          }
+        }
+      } else if (typeof window !== 'undefined' && typeof window.Audio === 'function') {
+        // Web browser: play custom Catwoman BGM MP3 directly
+        try {
+          const uri =
+            typeof RINGTONE_SOURCE === 'string'
+              ? RINGTONE_SOURCE
+              : RINGTONE_SOURCE?.default || RINGTONE_SOURCE?.uri || '';
+          if (uri) {
+            htmlRingtone = new window.Audio(uri);
+            htmlRingtone.loop = true;
+            htmlRingtone.volume = 0.85;
+            htmlRingtone.play?.().catch(() => {});
+          }
+        } catch {}
+      }
+    }
+
+    // Outgoing ringback tone on Web
+    if (
+      (status === 'calling' || status === 'ringing') &&
+      Platform.OS === 'web' &&
+      typeof window !== 'undefined'
+    ) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
         try {
@@ -588,17 +726,13 @@ export default function CallScreen({ route, navigation }) {
               ctx.resume?.().catch(() => {});
             }
             const now = ctx.currentTime;
-            const freqs = status === 'incoming' ? [523.25, 659.25] : [440, 480];
-            freqs.forEach((f) => {
+            [440, 480].forEach((f) => {
               const osc = ctx.createOscillator();
               const gain = ctx.createGain();
               osc.type = 'sine';
               osc.frequency.setValueAtTime(f, now);
               gain.gain.setValueAtTime(0.001, now);
-              gain.gain.exponentialRampToValueAtTime(
-                status === 'incoming' ? 0.14 : 0.08,
-                now + 0.04
-              );
+              gain.gain.exponentialRampToValueAtTime(0.08, now + 0.04);
               gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
               osc.connect(gain);
               gain.connect(ctx.destination);
@@ -608,15 +742,29 @@ export default function CallScreen({ route, navigation }) {
           };
 
           playRingBurst();
-          intervalId = setInterval(
-            playRingBurst,
-            status === 'incoming' ? 2200 : 3200
-          );
+          intervalId = setInterval(playRingBurst, 3200);
         } catch {}
       }
     }
 
     return () => {
+      if (htmlRingtone) {
+        try {
+          htmlRingtone.pause?.();
+          htmlRingtone.currentTime = 0;
+        } catch {}
+      }
+      if (nativePlayer) {
+        try {
+          nativePlayer.pause?.();
+          nativePlayer.remove?.();
+        } catch {}
+      }
+      if (usedInCallRing) {
+        try {
+          getInCallManager()?.stopRingtone?.();
+        } catch {}
+      }
       if (intervalId) clearInterval(intervalId);
       if (ctx && ctx.state !== 'closed') {
         ctx.close?.().catch(() => {});
@@ -629,14 +777,31 @@ export default function CallScreen({ route, navigation }) {
     };
   }, [status]);
 
-  // Call duration timer once connected
+  // Pause call duration timer if media is reconnecting/ended
   useEffect(() => {
-    if (status !== 'connected') return undefined;
+    if (status !== 'connected' || mediaState === 'failed') return undefined;
     const timer = setInterval(() => {
       setElapsed((prev) => prev + 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, [status]);
+  }, [mediaState, status]);
+
+  // Auto-end unanswered outgoing call after 45 seconds
+  useEffect(() => {
+    if (status !== 'calling' && status !== 'ringing') return undefined;
+    const timeout = setTimeout(() => {
+      cleanupWebRTC();
+      socketRef.current?.emit('end_call', {
+        targetUserId,
+        callId: callIdRef.current,
+        conversationId,
+      });
+      setStatus('ended');
+      setToast({ message: 'No answer', type: 'info', id: Date.now() });
+      setTimeout(() => closeCallScreen(), 1200);
+    }, 45000);
+    return () => clearTimeout(timeout);
+  }, [cleanupWebRTC, closeCallScreen, conversationId, status, targetUserId]);
 
   // Real-time Socket.IO + WebRTC SDP/ICE signaling
   useEffect(() => {
@@ -651,12 +816,19 @@ export default function CallScreen({ route, navigation }) {
         if (callIdRef.current && cId && cId !== callIdRef.current) return;
         setStatus('connected');
 
-        // Caller creates and sends WebRTC SDP Offer
+        // Prevent duplicate offers / mismatched m-line order errors
+        if (hasCreatedOfferRef.current) return;
+
+        // Caller creates and sends WebRTC SDP Offer strictly once per call
         const webrtc = getWebRTC();
         if (!webrtc) return;
         try {
           const pc = await createPeerConnection();
           if (!pc) return;
+          if (hasCreatedOfferRef.current || pc.signalingState !== 'stable') {
+            return;
+          }
+          hasCreatedOfferRef.current = true;
           const offer = await pc.createOffer({
             offerToReceiveAudio: true,
             offerToReceiveVideo: isVideo,
@@ -688,6 +860,7 @@ export default function CallScreen({ route, navigation }) {
         }
 
         try {
+          if (pcRef.current.signalingState !== 'stable') return;
           await pcRef.current.setRemoteDescription(
             new webrtc.RTCSessionDescription(sdp)
           );
@@ -712,6 +885,7 @@ export default function CallScreen({ route, navigation }) {
         if (callIdRef.current && cId && cId !== callIdRef.current) return;
         const webrtc = getWebRTC();
         if (!webrtc || !pcRef.current || !sdp) return;
+        if (pcRef.current.signalingState !== 'have-local-offer') return;
         try {
           await pcRef.current.setRemoteDescription(
             new webrtc.RTCSessionDescription(sdp)
@@ -743,11 +917,19 @@ export default function CallScreen({ route, navigation }) {
         setTimeout(() => closeCallScreen(), 900);
       };
 
-      const onEnded = ({ callId: cId }) => {
+      const onEnded = ({ callId: cId, reason } = {}) => {
         if (callIdRef.current && cId && cId !== callIdRef.current) return;
         cleanupWebRTC();
         setStatus('ended');
-        setTimeout(() => closeCallScreen(), 700);
+        setToast({
+          message:
+            reason === 'network_lost'
+              ? 'Call ended · Partner lost connection'
+              : 'Call ended',
+          type: 'info',
+          id: Date.now(),
+        });
+        setTimeout(() => closeCallScreen(), 1100);
       };
 
       // Always clear any stale listeners first so offer/answer never fire twice
@@ -1129,9 +1311,11 @@ export default function CallScreen({ route, navigation }) {
                     ? isVideo
                       ? 'HD Video & Audio Live'
                       : 'Audio Live'
+                    : mediaState === 'reconnecting'
+                    ? 'Reconnecting...'
                     : mediaState === 'failed'
-                    ? 'Media blocked by network'
-                    : 'Connecting audio...'}
+                    ? 'Poor connection'
+                    : 'Connecting...'}
                 </Text>
               </View>
             )}

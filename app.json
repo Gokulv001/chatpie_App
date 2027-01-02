@@ -56,7 +56,8 @@
           "cameraPermission": "Allow ChatPie to access your camera for video calls.",
           "microphonePermission": "Allow ChatPie to access your microphone for voice and video calls."
         }
-      ]
+      ],
+      "expo-audio"
     ],
     "extra": {
       "eas": {
