@@ -10,6 +10,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  Vibration,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,13 +21,31 @@ import Avatar from '../../../../components/Avatar';
 import Toast from '../../../../components/Toast';
 import { connectSocket } from '../../../../utils/socketClient';
 
-const ICE_SERVERS = {
-  iceServers: [
+const buildIceServers = () => {
+  const servers = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' },
-  ],
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:global.stun.twilio.com:3478' },
+  ];
+
+  // Optional TURN relay server for 4G/5G / strict carrier NAT traversal
+  const turnUrl = process.env.EXPO_PUBLIC_TURN_URL || '';
+  const turnUsername = process.env.EXPO_PUBLIC_TURN_USERNAME || '';
+  const turnCredential = process.env.EXPO_PUBLIC_TURN_CREDENTIAL || '';
+  if (turnUrl && turnUsername && turnCredential) {
+    servers.push({
+      urls: turnUrl.split(',').map((u) => u.trim()).filter(Boolean),
+      username: turnUsername,
+      credential: turnCredential,
+    });
+  }
+
+  return { iceServers: servers };
 };
+
+const ICE_SERVERS = buildIceServers();
 
 // Safe loader for WebRTC:
 // - On Web: uses browser's built-in RTCPeerConnection + navigator.mediaDevices (live immediately!)
@@ -68,6 +87,27 @@ const getWebRTC = () => {
     webrtcCache = null;
   }
   return webrtcCache;
+};
+
+// Safe lazy loader for react-native-incall-manager (real Android/iOS speakerphone routing)
+let inCallManagerCache = undefined;
+const getInCallManager = () => {
+  if (inCallManagerCache !== undefined) return inCallManagerCache;
+  if (Platform.OS === 'web') {
+    inCallManagerCache = null;
+    return null;
+  }
+  try {
+    if (!NativeModules?.InCallManager) {
+      inCallManagerCache = null;
+      return null;
+    }
+    const mod = require('react-native-incall-manager');
+    inCallManagerCache = mod?.default || mod || null;
+  } catch {
+    inCallManagerCache = null;
+  }
+  return inCallManagerCache;
 };
 
 // Safe lazy loader for expo-camera fallback preview (when WebRTC isn't compiled yet)
@@ -138,6 +178,7 @@ export default function CallScreen({ route, navigation }) {
   const [remoteStreamURL, setRemoteStreamURL] = useState(null);
   const [localMediaStream, setLocalMediaStream] = useState(null);
   const [remoteMediaStream, setRemoteMediaStream] = useState(null);
+  const [mediaState, setMediaState] = useState('idle'); // 'idle' | 'connecting' | 'live' | 'failed'
   const [hasWebRTC, setHasWebRTC] = useState(Boolean(getWebRTC()));
 
   const pulse1 = useRef(new Animated.Value(0)).current;
@@ -145,19 +186,29 @@ export default function CallScreen({ route, navigation }) {
   const socketRef = useRef(null);
   const callIdRef = useRef(initialCallId);
   const pcRef = useRef(null);
+  const pcPromiseRef = useRef(null);
   const localStreamRef = useRef(null);
   const remoteAudioRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const localVideoRef = useRef(null);
+  const remoteStreamObjRef = useRef(null);
+  const frontCameraRef = useRef(true);
+  const hasStartedCallRef = useRef(false);
   const pendingIceRef = useRef([]);
   const pendingOfferRef = useRef(null);
+
+  frontCameraRef.current = frontCamera;
 
   // Bind raw browser MediaStreams to HTML <audio>/<video> elements on Web
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     if (remoteAudioRef.current && remoteMediaStream) {
       remoteAudioRef.current.srcObject = remoteMediaStream;
-      remoteAudioRef.current.play?.().catch(() => {});
+      remoteAudioRef.current.muted = false;
+      remoteAudioRef.current.volume = 1.0;
+      remoteAudioRef.current.play?.().catch((e) => {
+        console.log('[Call] Audio play blocked:', e?.message);
+      });
     }
     if (remoteVideoRef.current && remoteMediaStream) {
       remoteVideoRef.current.srcObject = remoteMediaStream;
@@ -181,6 +232,14 @@ export default function CallScreen({ route, navigation }) {
       otherUser?.name || otherUser?.username || 'U'
     )}&background=2563EB&color=fff`;
 
+  const closeCallScreen = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate('MainTabs');
+    }
+  }, [navigation]);
+
   // Clean up WebRTC peer connection & media tracks
   const cleanupWebRTC = useCallback(() => {
     try {
@@ -196,11 +255,17 @@ export default function CallScreen({ route, navigation }) {
         pcRef.current.close();
         pcRef.current = null;
       }
+      pcPromiseRef.current = null;
+      const inCall = getInCallManager();
+      if (inCall?.stop) {
+        inCall.stop();
+      }
     } catch {}
     setLocalStreamURL(null);
     setRemoteStreamURL(null);
     setLocalMediaStream(null);
     setRemoteMediaStream(null);
+    remoteStreamObjRef.current = null;
     pendingIceRef.current = [];
     pendingOfferRef.current = null;
   }, []);
@@ -297,85 +362,145 @@ export default function CallScreen({ route, navigation }) {
     }
   }, [isVideo]);
 
-  // Create RTCPeerConnection and attach local audio/video stream
+  // Create RTCPeerConnection and attach local audio/video stream BEFORE exposing pcRef
+  // (prevents race where webrtc_offer is answered before local mic/camera tracks are added)
   const createPeerConnection = useCallback(async () => {
     const webrtc = getWebRTC();
     if (!webrtc) return null;
     setHasWebRTC(true);
 
     if (pcRef.current) return pcRef.current;
+    if (pcPromiseRef.current) return pcPromiseRef.current;
 
-    const { RTCPeerConnection, mediaDevices } = webrtc;
-    const pc = new RTCPeerConnection(ICE_SERVERS);
-    pcRef.current = pc;
+    const promise = (async () => {
+      const { RTCPeerConnection, mediaDevices } = webrtc;
+      const pc = new RTCPeerConnection(ICE_SERVERS);
 
-    // Acquire real microphone (+ camera for video calls) stream
-    const stream = await mediaDevices.getUserMedia({
-      audio: true,
-      video: isVideo
-        ? {
-            facingMode: frontCamera ? 'user' : 'environment',
-            width: { ideal: 640 },
-            height: { ideal: 480 },
-            frameRate: { ideal: 24 },
-          }
-        : false,
-    });
+      // Acquire real microphone (+ camera for video calls) stream FIRST
+      const stream = await mediaDevices.getUserMedia({
+        audio: true,
+        video: isVideo
+          ? {
+              facingMode: frontCameraRef.current ? 'user' : 'environment',
+              width: { ideal: 640 },
+              height: { ideal: 480 },
+              frameRate: { ideal: 24 },
+            }
+          : false,
+      });
 
-    localStreamRef.current = stream;
-    if (typeof stream.toURL === 'function') {
-      setLocalStreamURL(stream.toURL());
-    } else {
-      setLocalMediaStream(stream);
-    }
-
-    stream.getTracks().forEach((track) => {
-      pc.addTrack(track, stream);
-    });
-
-    // Send local ICE candidates to peer via Socket.IO
-    pc.onicecandidate = (event) => {
-      if (event.candidate && socketRef.current && targetUserId) {
-        const candidatePayload =
-          typeof event.candidate.toJSON === 'function'
-            ? event.candidate.toJSON()
-            : event.candidate;
-        socketRef.current.emit('webrtc_ice_candidate', {
-          targetUserId,
-          callId: callIdRef.current,
-          candidate: candidatePayload,
-        });
-      }
-    };
-
-    // Receive remote peer audio/video stream
-    pc.ontrack = (event) => {
-      const [remoteStream] = event.streams || [];
-      if (!remoteStream) return;
-      if (typeof remoteStream.toURL === 'function') {
-        setRemoteStreamURL(remoteStream.toURL());
+      localStreamRef.current = stream;
+      if (typeof stream.toURL === 'function') {
+        setLocalStreamURL(stream.toURL());
       } else {
-        setRemoteMediaStream(remoteStream);
+        setLocalMediaStream(stream);
       }
-    };
 
-    pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'connected') {
-        setStatus('connected');
-      } else if (
-        pc.connectionState === 'failed' ||
-        pc.connectionState === 'disconnected'
-      ) {
-        setToast({
-          message: 'Connection lost. Check your internet.',
-          type: 'error',
-          id: Date.now(),
-        });
-      }
-    };
+      stream.getTracks().forEach((track) => {
+        pc.addTrack(track, stream);
+      });
 
-    return pc;
-  }, [frontCamera, isVideo, targetUserId]);
+      // Send local ICE candidates to peer via Socket.IO
+      pc.onicecandidate = (event) => {
+        if (event.candidate && socketRef.current && targetUserId) {
+          const candidatePayload =
+            typeof event.candidate.toJSON === 'function'
+              ? event.candidate.toJSON()
+              : event.candidate;
+          socketRef.current.emit('webrtc_ice_candidate', {
+            targetUserId,
+            callId: callIdRef.current,
+            candidate: candidatePayload,
+          });
+        }
+      };
+
+      // Receive remote peer audio/video stream (handles both event.streams and standalone event.track)
+      pc.ontrack = (event) => {
+        console.log('[Call] Remote track received:', event.track?.kind);
+        let remoteStream = event.streams?.[0] || null;
+        if (!remoteStream && event.track) {
+          if (!remoteStreamObjRef.current) {
+            const StreamCtor =
+              webrtc.MediaStream ||
+              (typeof window !== 'undefined' ? window.MediaStream : null);
+            remoteStreamObjRef.current = StreamCtor ? new StreamCtor() : null;
+          }
+          if (remoteStreamObjRef.current) {
+            const exists = remoteStreamObjRef.current
+              .getTracks?.()
+              ?.some((t) => t.id === event.track.id);
+            if (!exists) {
+              remoteStreamObjRef.current.addTrack?.(event.track);
+            }
+            remoteStream = remoteStreamObjRef.current;
+          }
+        }
+        if (!remoteStream) return;
+        setMediaState('live');
+        if (typeof remoteStream.toURL === 'function') {
+          setRemoteStreamURL(remoteStream.toURL());
+        } else {
+          setRemoteMediaStream(remoteStream);
+          if (remoteAudioRef.current) {
+            remoteAudioRef.current.srcObject = remoteStream;
+            remoteAudioRef.current.muted = false;
+            remoteAudioRef.current.volume = 1.0;
+            remoteAudioRef.current.play?.().catch(() => {});
+          }
+        }
+      };
+
+      pc.oniceconnectionstatechange = () => {
+        console.log('[Call] ICE state:', pc.iceConnectionState);
+        if (
+          pc.iceConnectionState === 'connected' ||
+          pc.iceConnectionState === 'completed'
+        ) {
+          setMediaState('live');
+        } else if (pc.iceConnectionState === 'checking') {
+          setMediaState('connecting');
+        } else if (pc.iceConnectionState === 'failed') {
+          setMediaState('failed');
+          try {
+            pc.restartIce?.();
+          } catch {}
+          setToast({
+            message: 'Direct audio/video blocked by mobile network. Try same Wi-Fi or add a TURN server.',
+            type: 'error',
+            id: Date.now(),
+          });
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        console.log('[Call] Connection state:', pc.connectionState);
+        if (pc.connectionState === 'connected') {
+          setStatus('connected');
+          setMediaState('live');
+        } else if (pc.connectionState === 'failed') {
+          setMediaState('failed');
+          setToast({
+            message: 'Connection lost. Check your internet.',
+            type: 'error',
+            id: Date.now(),
+          });
+        }
+      };
+
+      // Expose pcRef ONLY after local tracks and handlers are fully attached
+      pcRef.current = pc;
+      return pc;
+    })();
+
+    pcPromiseRef.current = promise;
+    try {
+      return await promise;
+    } catch (err) {
+      pcPromiseRef.current = null;
+      throw err;
+    }
+  }, [isVideo, targetUserId]);
 
   const flushPendingIce = useCallback(async (pc) => {
     const webrtc = getWebRTC();
@@ -428,6 +553,81 @@ export default function CallScreen({ route, navigation }) {
       l2.stop();
     };
   }, [pulse1, pulse2, status]);
+
+  // Real-time ringing sound (Web Audio API ringtone/ringback) + Vibration (mobile)
+  useEffect(() => {
+    const shouldRing =
+      status === 'calling' || status === 'ringing' || status === 'incoming';
+    if (!shouldRing) {
+      if (Platform.OS !== 'web') {
+        try {
+          Vibration.cancel();
+        } catch {}
+      }
+      return undefined;
+    }
+
+    // Mobile haptic ring for incoming calls
+    if (Platform.OS !== 'web' && status === 'incoming') {
+      try {
+        Vibration.vibrate([0, 650, 450, 650], true);
+      } catch {}
+    }
+
+    // Browser Web Audio API synthesized ringback / incoming chime (zero external files)
+    let ctx = null;
+    let intervalId = null;
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        try {
+          ctx = new AudioCtx();
+          const playRingBurst = () => {
+            if (!ctx || ctx.state === 'closed') return;
+            if (ctx.state === 'suspended') {
+              ctx.resume?.().catch(() => {});
+            }
+            const now = ctx.currentTime;
+            const freqs = status === 'incoming' ? [523.25, 659.25] : [440, 480];
+            freqs.forEach((f) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(f, now);
+              gain.gain.setValueAtTime(0.001, now);
+              gain.gain.exponentialRampToValueAtTime(
+                status === 'incoming' ? 0.14 : 0.08,
+                now + 0.04
+              );
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now);
+              osc.stop(now + 0.9);
+            });
+          };
+
+          playRingBurst();
+          intervalId = setInterval(
+            playRingBurst,
+            status === 'incoming' ? 2200 : 3200
+          );
+        } catch {}
+      }
+    }
+
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+      if (ctx && ctx.state !== 'closed') {
+        ctx.close?.().catch(() => {});
+      }
+      if (Platform.OS !== 'web') {
+        try {
+          Vibration.cancel();
+        } catch {}
+      }
+    };
+  }, [status]);
 
   // Call duration timer once connected
   useEffect(() => {
@@ -540,15 +740,23 @@ export default function CallScreen({ route, navigation }) {
         cleanupWebRTC();
         setStatus('ended');
         setToast({ message: 'Call declined', type: 'info', id: Date.now() });
-        setTimeout(() => navigation.goBack(), 900);
+        setTimeout(() => closeCallScreen(), 900);
       };
 
       const onEnded = ({ callId: cId }) => {
         if (callIdRef.current && cId && cId !== callIdRef.current) return;
         cleanupWebRTC();
         setStatus('ended');
-        setTimeout(() => navigation.goBack(), 700);
+        setTimeout(() => closeCallScreen(), 700);
       };
+
+      // Always clear any stale listeners first so offer/answer never fire twice
+      socket.off('call_accepted');
+      socket.off('webrtc_offer');
+      socket.off('webrtc_answer');
+      socket.off('webrtc_ice_candidate');
+      socket.off('call_rejected');
+      socket.off('call_ended');
 
       socket.on('call_accepted', onAccepted);
       socket.on('webrtc_offer', onOffer);
@@ -557,7 +765,8 @@ export default function CallScreen({ route, navigation }) {
       socket.on('call_rejected', onRejected);
       socket.on('call_ended', onEnded);
 
-      if (direction === 'outgoing' && targetUserId) {
+      if (direction === 'outgoing' && targetUserId && !hasStartedCallRef.current) {
+        hasStartedCallRef.current = true;
         socket.emit(
           'call_user',
           { targetUserId, conversationId, callType },
@@ -595,12 +804,12 @@ export default function CallScreen({ route, navigation }) {
   }, [
     callType,
     cleanupWebRTC,
+    closeCallScreen,
     conversationId,
     createPeerConnection,
     direction,
     flushPendingIce,
     isVideo,
-    navigation,
     targetUserId,
   ]);
 
@@ -608,19 +817,39 @@ export default function CallScreen({ route, navigation }) {
     const ok = await requestCallPermissions();
     if (!ok) return;
 
+    // Unlock browser audio playback directly inside the user click gesture
+    if (Platform.OS === 'web' && remoteAudioRef.current) {
+      remoteAudioRef.current.muted = false;
+      remoteAudioRef.current.volume = 1.0;
+      remoteAudioRef.current.play?.().catch(() => {});
+    }
+
+    setMediaState('connecting');
+    setStatus('connected');
+
+    const webrtc = getWebRTC();
+    let pc = null;
+    if (webrtc) {
+      try {
+        // Prepare local peer connection + mic/camera tracks BEFORE emitting accept_call
+        pc = await createPeerConnection();
+      } catch (err) {
+        setToast({
+          message: err?.message || 'Could not start microphone/camera.',
+          type: 'error',
+          id: Date.now(),
+        });
+      }
+    }
+
     socketRef.current?.emit('accept_call', {
       targetUserId,
       callId: callIdRef.current,
       conversationId,
     });
-    setStatus('connected');
 
-    const webrtc = getWebRTC();
-    if (!webrtc) return;
-
-    try {
-      const pc = await createPeerConnection();
-      if (pc && pendingOfferRef.current) {
+    if (webrtc && pc && pendingOfferRef.current) {
+      try {
         const sdp = pendingOfferRef.current;
         pendingOfferRef.current = null;
         await pc.setRemoteDescription(new webrtc.RTCSessionDescription(sdp));
@@ -632,13 +861,13 @@ export default function CallScreen({ route, navigation }) {
           callId: callIdRef.current,
           sdp: answer,
         });
+      } catch (err) {
+        setToast({
+          message: err?.message || 'Could not connect call media.',
+          type: 'error',
+          id: Date.now(),
+        });
       }
-    } catch (err) {
-      setToast({
-        message: err?.message || 'Could not connect call media.',
-        type: 'error',
-        id: Date.now(),
-      });
     }
   };
 
@@ -650,7 +879,7 @@ export default function CallScreen({ route, navigation }) {
       conversationId,
     });
     setStatus('ended');
-    navigation.goBack();
+    closeCallScreen();
   };
 
   const handleEndCall = () => {
@@ -661,7 +890,7 @@ export default function CallScreen({ route, navigation }) {
       conversationId,
     });
     setStatus('ended');
-    navigation.goBack();
+    closeCallScreen();
   };
 
   const toggleMute = () => {
@@ -669,6 +898,59 @@ export default function CallScreen({ route, navigation }) {
     setMuted(nextMuted);
     localStreamRef.current?.getAudioTracks()?.forEach((track) => {
       track.enabled = !nextMuted;
+    });
+  };
+
+  // Start native audio routing (Loudspeaker vs Earpiece) when call connects
+  useEffect(() => {
+    if (status !== 'connected') return undefined;
+    const inCall = getInCallManager();
+    if (inCall) {
+      try {
+        inCall.start?.({ media: isVideo ? 'video' : 'audio', auto: true });
+        inCall.setForceSpeakerphoneOn?.(speaker);
+        inCall.setSpeakerphoneOn?.(speaker);
+      } catch {}
+    }
+    return () => {
+      // Stop is called in cleanupWebRTC() on hang up / unmount
+    };
+  }, [isVideo, status]);
+
+  const toggleSpeaker = () => {
+    const nextSpeaker = !speaker;
+    setSpeaker(nextSpeaker);
+
+    const inCall = getInCallManager();
+    if (inCall) {
+      try {
+        inCall.setForceSpeakerphoneOn?.(nextSpeaker);
+        inCall.setSpeakerphoneOn?.(nextSpeaker);
+        setToast({
+          message: nextSpeaker ? 'Speaker ON' : 'Earpiece ON',
+          type: 'info',
+          id: Date.now(),
+        });
+      } catch {}
+      return;
+    }
+
+    if (Platform.OS === 'web' && remoteAudioRef.current) {
+      remoteAudioRef.current.muted = false;
+      remoteAudioRef.current.volume = nextSpeaker ? 1.0 : 0.4;
+      setToast({
+        message: nextSpeaker ? 'Speaker volume: High' : 'Speaker volume: Low',
+        type: 'info',
+        id: Date.now(),
+      });
+      return;
+    }
+
+    // Older APK without react-native-incall-manager compiled yet
+    setToast({
+      message: 'Rebuild Android APK (eas build) to switch Earpiece / Speaker.',
+      type: 'info',
+      id: Date.now(),
     });
   };
 
@@ -726,8 +1008,8 @@ export default function CallScreen({ route, navigation }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#0F172A' }}>
-      {/* Hidden Browser Audio Element for Web Voice/Video Calls */}
-      {Platform.OS === 'web' && remoteMediaStream ? (
+      {/* Always-mounted Browser Audio Element for Web Voice/Video Calls */}
+      {Platform.OS === 'web' ? (
         <audio ref={remoteAudioRef} autoPlay playsInline style={{ display: 'none' }} />
       ) : null}
 
@@ -801,8 +1083,8 @@ export default function CallScreen({ route, navigation }) {
       <SafeAreaView className="flex-1 justify-between px-6 py-4">
         <Toast toast={toast} onHide={() => setToast(null)} />
 
-        {/* Top Bar */}
-        <View className="flex-row items-center justify-between">
+        {/* Top Bar (ChatPie Video/Audio + Call Timer + Live Status) */}
+        <View className="flex-row items-start justify-between">
           <TouchableOpacity
             onPress={handleEndCall}
             className="w-10 h-10 rounded-full bg-black/30 items-center justify-center"
@@ -810,15 +1092,49 @@ export default function CallScreen({ route, navigation }) {
             <Ionicons name="chevron-down" size={22} color="#FFFFFF" />
           </TouchableOpacity>
 
-          <View className="flex-row items-center bg-black/30 px-3.5 py-1.5 rounded-full">
-            <Ionicons
-              name={isVideo ? 'videocam' : 'call'}
-              size={14}
-              color="#FFFFFF"
-            />
-            <Text className="text-white text-xs font-bold ml-1.5">
-              {isVideo ? 'ChatPie Video' : 'ChatPie Audio'}
-            </Text>
+          <View className="items-center">
+            <View className="flex-row items-center bg-black/35 px-3.5 py-1.5 rounded-full">
+              <Ionicons
+                name={isVideo ? 'videocam' : 'call'}
+                size={14}
+                color="#FFFFFF"
+              />
+              <Text className="text-white text-xs font-bold ml-1.5">
+                {isVideo ? 'ChatPie Video' : 'ChatPie Audio'}
+              </Text>
+              <Text className="text-white/60 text-xs mx-1.5">{'\u00B7'}</Text>
+              <Text className="text-white text-xs font-extrabold tracking-wide">
+                {getStatusText()}
+              </Text>
+            </View>
+
+            {status === 'connected' && hasWebRTC && (
+              <View className="mt-1.5 flex-row items-center bg-black/30 px-2.5 py-0.5 rounded-full">
+                <View
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 3,
+                    marginRight: 5,
+                    backgroundColor:
+                      mediaState === 'live'
+                        ? '#4ADE80'
+                        : mediaState === 'failed'
+                        ? '#F87171'
+                        : '#FACC15',
+                  }}
+                />
+                <Text className="text-white/90 text-[10px] font-semibold">
+                  {mediaState === 'live'
+                    ? isVideo
+                      ? 'HD Video & Audio Live'
+                      : 'Audio Live'
+                    : mediaState === 'failed'
+                    ? 'Media blocked by network'
+                    : 'Connecting audio...'}
+                </Text>
+              </View>
+            )}
           </View>
 
           {isVideo && (showRemoteVideo || showLocalWebRTCPip || showFallbackLocalCamera) ? (
@@ -947,12 +1263,6 @@ export default function CallScreen({ route, navigation }) {
             </>
           )}
 
-          <View className="mt-4 bg-black/35 px-4 py-1.5 rounded-full">
-            <Text className="text-white text-sm font-bold tracking-wide">
-              {getStatusText()}
-            </Text>
-          </View>
-
           {missingPermission && (
             <View className="mt-5 bg-black/55 border border-white/20 rounded-2xl px-4 py-3.5 items-center max-w-[290px]">
               <Ionicons name="shield-checkmark-outline" size={22} color="#93C5FD" />
@@ -1064,7 +1374,7 @@ export default function CallScreen({ route, navigation }) {
               )}
 
               <TouchableOpacity
-                onPress={() => setSpeaker((p) => !p)}
+                onPress={toggleSpeaker}
                 className="items-center"
               >
                 <View

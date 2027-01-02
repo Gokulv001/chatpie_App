@@ -152,7 +152,9 @@ export default function AppNavigator() {
             component={CallScreen}
             options={{ animation: 'fade' }}
           />
-          <Stack.Screen name="ShakeAndChat" component={ShakeAndChatScreen} />
+          <Stack.Screen name="ShakeAndChat">
+            {(props) => <ShakeAndChatScreen {...props} user={user} />}
+          </Stack.Screen>
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
           <Stack.Screen name="EditProfile">
             {(props) => (
