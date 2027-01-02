@@ -17,6 +17,16 @@ export async function getUserProfileApi(targetUserId) {
 }
 
 /**
+ * GET /api/users/profile/:targetUserId/connections (protected)
+ */
+export async function getUserConnectionsApi(targetUserId) {
+  const { data } = await axiosInstance.get(
+    `/users/profile/${targetUserId}/connections`
+  );
+  return data;
+}
+
+/**
  * PUT /api/users/profile (protected)
  */
 export async function updateProfileApi(updates) {

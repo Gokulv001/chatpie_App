@@ -20,6 +20,7 @@ import ConnectionLost from '../../../../components/ConnectionLost';
 import { ProfileSkeleton } from '../../../../components/Skeleton';
 import { FadeInView } from '../../../../components/Motion';
 import { getUserProfileApi } from '../api/profileApi';
+import ConnectionsModal from '../components/ConnectionsModal';
 import { toggleFollowUserApi } from '../../../notifications/activity/api/notificationApi';
 import { startConversationApi } from '../../../chat/inbox/api/chatApi';
 
@@ -36,6 +37,11 @@ export default function UserProfileScreen({ route, navigation }) {
   const [followLoading, setFollowLoading] = useState(false);
   const [messageLoading, setMessageLoading] = useState(false);
   const [connectionLost, setConnectionLost] = useState(false);
+  const [avatarViewerOpen, setAvatarViewerOpen] = useState(false);
+  const [connectionsModal, setConnectionsModal] = useState({
+    visible: false,
+    tab: 'followers',
+  });
   const [selectedPost, setSelectedPost] = useState(null);
   const [toast, setToast] = useState(null);
 
@@ -202,7 +208,9 @@ export default function UserProfileScreen({ route, navigation }) {
               />
 
               <View className="px-5 pb-5 -mt-12 items-center">
-                <View
+                <TouchableOpacity
+                  activeOpacity={0.86}
+                  onPress={() => profile?.avatar && setAvatarViewerOpen(true)}
                   style={{
                     width: 98,
                     height: 98,
@@ -237,7 +245,7 @@ export default function UserProfileScreen({ route, navigation }) {
                       </Text>
                     </LinearGradient>
                   )}
-                </View>
+                </TouchableOpacity>
 
                 <Text className="text-xl font-extrabold text-slate-900 mt-3">
                   {displayName}
@@ -268,22 +276,34 @@ export default function UserProfileScreen({ route, navigation }) {
                       Posts
                     </Text>
                   </View>
-                  <View className="flex-1 bg-slate-50 rounded-2xl py-3 items-center border border-slate-100">
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() =>
+                      setConnectionsModal({ visible: true, tab: 'followers' })
+                    }
+                    className="flex-1 bg-slate-50 rounded-2xl py-3 items-center border border-slate-100"
+                  >
                     <Text className="text-lg font-extrabold text-slate-900">
                       {(profile?.followers ?? 0).toLocaleString()}
                     </Text>
                     <Text className="text-[11px] font-semibold text-slate-500 mt-0.5">
                       Followers
                     </Text>
-                  </View>
-                  <View className="flex-1 bg-slate-50 rounded-2xl py-3 items-center border border-slate-100">
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() =>
+                      setConnectionsModal({ visible: true, tab: 'following' })
+                    }
+                    className="flex-1 bg-slate-50 rounded-2xl py-3 items-center border border-slate-100"
+                  >
                     <Text className="text-lg font-extrabold text-slate-900">
                       {(profile?.following ?? 0).toLocaleString()}
                     </Text>
                     <Text className="text-[11px] font-semibold text-slate-500 mt-0.5">
                       Following
                     </Text>
-                  </View>
+                  </TouchableOpacity>
                 </View>
 
                 {/* Follow / Message Buttons */}
@@ -472,6 +492,70 @@ export default function UserProfileScreen({ route, navigation }) {
           ) : null}
         </TouchableOpacity>
       </Modal>
+      {/* Full-Screen Profile Photo Viewer Modal */}
+      <Modal
+        visible={avatarViewerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAvatarViewerOpen(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setAvatarViewerOpen(false)}
+          className="flex-1 bg-black/90 items-center justify-center p-6"
+        >
+          <TouchableOpacity
+            onPress={() => setAvatarViewerOpen(false)}
+            className="absolute top-12 right-6 w-10 h-10 rounded-full bg-white/15 items-center justify-center"
+          >
+            <Ionicons name="close" size={22} color="#FFFFFF" />
+          </TouchableOpacity>
+
+          <LinearGradient
+            colors={['#2563EB', '#0EA5E9', '#38BDF8']}
+            style={{
+              width: 276,
+              height: 276,
+              borderRadius: 138,
+              padding: 4,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Image
+              source={{ uri: profile?.avatar }}
+              style={{
+                width: 268,
+                height: 268,
+                borderRadius: 134,
+                backgroundColor: '#0F172A',
+              }}
+              resizeMode="cover"
+            />
+          </LinearGradient>
+
+          <Text className="text-white text-lg font-extrabold mt-5">
+            {displayName}
+          </Text>
+          {username ? (
+            <Text className="text-white/70 text-sm font-medium mt-0.5">
+              @{username}
+            </Text>
+          ) : null}
+        </TouchableOpacity>
+      </Modal>
+      <ConnectionsModal
+        visible={connectionsModal.visible}
+        initialTab={connectionsModal.tab}
+        targetUserId={profile?.userId || userId || ''}
+        username={username}
+        onClose={() =>
+          setConnectionsModal((prev) => ({ ...prev, visible: false }))
+        }
+        onSelectUser={(targetId) =>
+          navigation.push('UserProfile', { userId: targetId })
+        }
+      />
     </SafeAreaView>
   );
 }

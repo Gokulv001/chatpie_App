@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -52,6 +52,17 @@ export default function SplashOverlay({ onFinish }) {
   const textOpacity = useRef(new Animated.Value(0)).current;
   const textTranslateY = useRef(new Animated.Value(18)).current;
   const barProgress = useRef(new Animated.Value(0)).current;
+  const [percent, setPercent] = useState(0);
+
+  useEffect(() => {
+    const listenerId = barProgress.addListener(({ value }) => {
+      const next = Math.min(100, Math.max(0, Math.round(value * 100)));
+      setPercent(next);
+    });
+    return () => {
+      barProgress.removeListener(listenerId);
+    };
+  }, [barProgress]);
 
   useEffect(() => {
     Animated.sequence([
@@ -388,25 +399,37 @@ export default function SplashOverlay({ onFinish }) {
           </Text>
         </Animated.View>
 
-        {/* Sweeping Blue Progress Bar */}
-        <View
-          style={{
-            width: 156,
-            height: 4,
-            borderRadius: 99,
-            backgroundColor: '#CBD5E1',
-            overflow: 'hidden',
-            marginTop: 26,
-          }}
-        >
-          <Animated.View style={{ width: barWidth, height: '100%' }}>
-            <LinearGradient
-              colors={['#2563EB', '#0EA5E9']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={{ flex: 1, borderRadius: 99 }}
-            />
-          </Animated.View>
+        {/* Sweeping Blue Progress Bar + Live Percentage */}
+        <View style={{ width: 172, alignItems: 'center', marginTop: 26 }}>
+          <View
+            style={{
+              width: '100%',
+              height: 5,
+              borderRadius: 99,
+              backgroundColor: '#CBD5E1',
+              overflow: 'hidden',
+            }}
+          >
+            <Animated.View style={{ width: barWidth, height: '100%' }}>
+              <LinearGradient
+                colors={['#2563EB', '#0EA5E9']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ flex: 1, borderRadius: 99 }}
+              />
+            </Animated.View>
+          </View>
+          <Text
+            style={{
+              marginTop: 8,
+              fontSize: 12,
+              fontWeight: '800',
+              color: '#2563EB',
+              letterSpacing: 0.4,
+            }}
+          >
+            {percent}%
+          </Text>
         </View>
       </LinearGradient>
     </Animated.View>

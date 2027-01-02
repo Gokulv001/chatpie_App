@@ -9,6 +9,9 @@ export async function createPostApi({
   location,
   category = 'Lifestyle',
   allowComments = true,
+  hideLikes = false,
+  hideShares = false,
+  audio = null,
 }) {
   if (!image?.trim()) {
     throw new Error('Please choose a photo before sharing.');
@@ -20,6 +23,9 @@ export async function createPostApi({
     location: location?.trim() || '',
     category,
     allowComments,
+    hideLikes: Boolean(hideLikes),
+    hideShares: Boolean(hideShares),
+    audio: audio && audio.title ? audio : null,
   });
 
   return data;

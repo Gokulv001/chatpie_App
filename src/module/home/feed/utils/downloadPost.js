@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library';
 
 const getExtension = (imageUri) => {
@@ -11,8 +11,8 @@ const getExtension = (imageUri) => {
 /**
  * Saves a post image:
  * - On Web: triggers browser download as chatpie-<postId>.<ext>
- * - On Mobile (Android/iOS): saves inside Download/ChatPie folder
- *   (and creates/adds to the "ChatPie" album via MediaLibrary).
+ * - On Mobile (Android/iOS): uses expo-file-system/legacy (SDK 58 compatible)
+ *   and saves directly into the "ChatPie" album in the device Gallery / Downloads.
  */
 export async function downloadPostImage(post) {
   const imageUri = post?.image;
@@ -36,8 +36,13 @@ export async function downloadPostImage(post) {
     return { path: `Downloads/ChatPie/${fileName}` };
   }
 
-  // Mobile: create app-local ChatPie folder first
-  const localFolder = `${FileSystem.documentDirectory}ChatPie/`;
+  // Mobile: use cacheDirectory/documentDirectory via expo-file-system/legacy
+  const baseDir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+  if (!baseDir) {
+    throw new Error('Device storage is unavailable.');
+  }
+
+  const localFolder = `${baseDir}ChatPie/`;
   const dirInfo = await FileSystem.getInfoAsync(localFolder);
   if (!dirInfo.exists) {
     await FileSystem.makeDirectoryAsync(localFolder, { intermediates: true });
@@ -46,17 +51,25 @@ export async function downloadPostImage(post) {
   const localUri = `${localFolder}${fileName}`;
 
   if (imageUri.startsWith('data:image/')) {
-    const base64Data = imageUri.split(',')[1];
+    const commaIdx = imageUri.indexOf(',');
+    const base64Data = commaIdx >= 0 ? imageUri.slice(commaIdx + 1) : imageUri;
     await FileSystem.writeAsStringAsync(localUri, base64Data, {
       encoding: FileSystem.EncodingType.Base64,
     });
   } else {
-    await FileSystem.downloadAsync(imageUri, localUri);
+    const dl = await FileSystem.downloadAsync(imageUri, localUri);
+    if (!dl?.uri) {
+      throw new Error('Download failed. Please try again.');
+    }
   }
 
-  // Android/iOS public storage: save into ChatPie album under Downloads/Gallery
-  const permission = await MediaLibrary.requestPermissionsAsync();
-  if (permission.granted) {
+  // Request write-only media permission (works cleanly on Android 13/14/15+)
+  const permission = await MediaLibrary.requestPermissionsAsync(true);
+  if (!permission.granted) {
+    throw new Error('Storage permission denied. Allow Photos access in Settings.');
+  }
+
+  try {
     const asset = await MediaLibrary.createAssetAsync(localUri);
     const existingAlbum = await MediaLibrary.getAlbumAsync('ChatPie');
     if (existingAlbum) {
@@ -64,8 +77,10 @@ export async function downloadPostImage(post) {
     } else {
       await MediaLibrary.createAlbumAsync('ChatPie', asset, false);
     }
-    return { path: `Download/ChatPie/${fileName}` };
+  } catch {
+    // Fallback for stricter Android scoped storage builds
+    await MediaLibrary.saveToLibraryAsync(localUri);
   }
 
-  return { path: `ChatPie/${fileName}` };
+  return { path: `Pictures/ChatPie/${fileName}` };
 }

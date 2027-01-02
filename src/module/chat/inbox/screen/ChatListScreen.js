@@ -19,7 +19,7 @@ import VerifiedBadge from '../../../../components/VerifiedBadge';
 import Toast from '../../../../components/Toast';
 import ConnectionLost from '../../../../components/ConnectionLost';
 import { FadeInView, PulseDot } from '../../../../components/Motion';
-import { ChatListSkeleton } from '../../../../components/Skeleton';
+import { ChatListSkeleton, UserListSkeleton } from '../../../../components/Skeleton';
 import { connectSocket } from '../../../../utils/socketClient';
 import {
   fetchConversationsApi,
@@ -503,10 +503,27 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                     ) : null}
                   </View>
                   <View className="flex-row items-center mt-0.5">
+                    {String(item.lastMessage || '').toLowerCase().includes('missed') ? (
+                      <Ionicons
+                        name={
+                          String(item.lastMessage || '').toLowerCase().includes('video')
+                            ? 'videocam'
+                            : 'call'
+                        }
+                        size={13}
+                        color="#EF4444"
+                        style={{ marginRight: 5 }}
+                      />
+                    ) : null}
                     <Text
                       numberOfLines={1}
                       className={`text-xs flex-1 ${
+                        String(item.lastMessage || '').toLowerCase().includes('missed') &&
                         item.unread > 0
+                          ? 'text-red-500 font-bold'
+                          : String(item.lastMessage || '').toLowerCase().includes('missed')
+                          ? 'text-red-500 font-semibold'
+                          : item.unread > 0
                           ? 'text-gray-900 font-bold'
                           : 'text-gray-500'
                       }`}
@@ -705,9 +722,7 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
           </View>
 
           {searchingUsers ? (
-            <View className="py-10 items-center">
-              <ActivityIndicator color="#2563EB" />
-            </View>
+            <UserListSkeleton count={5} />
           ) : (
             <FlatList
               data={foundUsers}

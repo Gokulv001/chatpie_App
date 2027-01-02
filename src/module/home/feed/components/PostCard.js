@@ -13,6 +13,10 @@ import Avatar from '../../../../components/Avatar';
 import VerifiedBadge from '../../../../components/VerifiedBadge';
 import { FadeInView } from '../../../../components/Motion';
 import { downloadPostImage } from '../utils/downloadPost';
+import {
+  recordDownloadPostApi,
+  recordSharePostApi,
+} from '../api/feedApi';
 
 const REPORT_REASONS = [
   'Spam or misleading',
@@ -53,6 +57,7 @@ export default function PostCard({
     if (Platform.OS === 'web' && navigator?.clipboard?.writeText) {
       navigator.clipboard.writeText(shareText).catch(() => {});
     }
+    recordSharePostApi(post.id).catch(() => {});
     onToast?.('Post link copied to share!', 'info');
   };
 
@@ -61,6 +66,7 @@ export default function PostCard({
     setDownloading(true);
     try {
       const result = await downloadPostImage(post);
+      recordDownloadPostApi(post.id).catch(() => {});
       onToast?.(`Saved to ${result.path}`, 'success');
     } catch (err) {
       onToast?.(err.message || 'Could not download post.', 'error');
@@ -166,6 +172,20 @@ export default function PostCard({
           </View>
         ) : null}
 
+        {/* Floating Tamil / Trending Audio pill */}
+        {post.audio?.title ? (
+          <View className="absolute bottom-3 left-3 max-w-[82%] flex-row items-center bg-black/60 px-3 py-1.5 rounded-full">
+            <Ionicons name="musical-notes" size={12} color="#38BDF8" />
+            <Text
+              numberOfLines={1}
+              className="text-white text-[11px] font-bold ml-1.5"
+            >
+              {post.audio.title}
+              {post.audio.artist ? ` · ${post.audio.artist}` : ''}
+            </Text>
+          </View>
+        ) : null}
+
         {showBigHeart && (
           <View className="absolute inset-0 items-center justify-center bg-black/15">
             <Ionicons name="heart" size={88} color="rgba(37,99,235,0.95)" />
@@ -188,33 +208,59 @@ export default function PostCard({
               size={18}
               color={post.isLiked ? '#2563EB' : '#374151'}
             />
-            <Text
-              className={`ml-1.5 text-xs font-bold ${
-                post.isLiked ? 'text-chatpie-primary' : 'text-gray-700'
-              }`}
-            >
-              {(post.likes || 0).toLocaleString()}
-            </Text>
+            {!post.hideLikes ? (
+              <Text
+                className={`ml-1.5 text-xs font-bold ${
+                  post.isLiked ? 'text-chatpie-primary' : 'text-gray-700'
+                }`}
+              >
+                {(post.likes || 0).toLocaleString()}
+              </Text>
+            ) : null}
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => onComment(post)}
+            onPress={() => {
+              if (post.allowComments === false) {
+                onToast?.('Comments are turned off for this post.', 'info');
+                return;
+              }
+              onComment(post);
+            }}
             activeOpacity={0.8}
-            className="flex-row items-center px-3.5 py-2 rounded-full bg-gray-100"
+            className={`flex-row items-center px-3.5 py-2 rounded-full bg-gray-100 ${
+              post.allowComments === false ? 'opacity-50' : ''
+            }`}
           >
-            <Ionicons name="chatbubble-outline" size={17} color="#374151" />
-            <Text className="ml-1.5 text-xs font-bold text-gray-700">
-              {(post.comments || []).length}
-            </Text>
+            <Ionicons
+              name={
+                post.allowComments === false
+                  ? 'chatbubble-ellipses-outline'
+                  : 'chatbubble-outline'
+              }
+              size={17}
+              color="#374151"
+            />
+            {post.allowComments !== false ? (
+              <Text className="ml-1.5 text-xs font-bold text-gray-700">
+                {(post.comments || []).length}
+              </Text>
+            ) : (
+              <Text className="ml-1 text-[10px] font-bold text-gray-500">
+                Off
+              </Text>
+            )}
           </TouchableOpacity>
 
-          {/* Views count */}
-          <View className="flex-row items-center px-3 py-2 rounded-full bg-gray-100">
-            <Ionicons name="eye-outline" size={16} color="#6B7280" />
-            <Text className="ml-1 text-xs font-bold text-gray-600">
-              {(post.viewsCount || 0).toLocaleString()}
-            </Text>
-          </View>
+          {/* Views / share count (hidden when hideShares is ON) */}
+          {!post.hideShares ? (
+            <View className="flex-row items-center px-3 py-2 rounded-full bg-gray-100">
+              <Ionicons name="eye-outline" size={16} color="#6B7280" />
+              <Text className="ml-1 text-xs font-bold text-gray-600">
+                {(post.viewsCount || 0).toLocaleString()}
+              </Text>
+            </View>
+          ) : null}
 
           <TouchableOpacity
             onPress={handleShare}

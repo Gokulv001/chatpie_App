@@ -20,6 +20,7 @@ import { HomeSkeleton, StorySkeletonRow } from '../../../../components/Skeleton'
 import StoriesBar from '../components/StoriesBar';
 import PostCard from '../components/PostCard';
 import StoryViewerModal from '../components/StoryViewerModal';
+import StoryEditorModal from '../components/StoryEditorModal';
 import CommentsModal from '../components/CommentsModal';
 import {
   addCommentApi,
@@ -44,6 +45,7 @@ export default function HomeScreen({ navigation, user, unreadChatCount = 0 }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [addingStory, setAddingStory] = useState(false);
+  const [draftStoryUri, setDraftStoryUri] = useState('');
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
   const [connectionLost, setConnectionLost] = useState(false);
   const [toast, setToast] = useState(null);
@@ -186,13 +188,26 @@ export default function HomeScreen({ navigation, user, unreadChatCount = 0 }) {
         return;
       }
 
-      const res = await createStoryApi({ image: dataUri });
+      // Open Instagram-style Story Editor before publishing
+      setDraftStoryUri(dataUri);
+    } catch (err) {
+      showToast(err.message || 'Failed to add moment.', 'error');
+    } finally {
+      setAddingStory(false);
+    }
+  };
+
+  const handlePublishStory = async (payload) => {
+    setAddingStory(true);
+    try {
+      const res = await createStoryApi(payload);
       if (res?.story) {
         setStories((prev) => [res.story, ...prev]);
+        setDraftStoryUri('');
         showToast(res.message || 'Moment shared!', 'success');
       }
     } catch (err) {
-      showToast(err.message || 'Failed to add moment.', 'error');
+      showToast(err.message || 'Failed to share moment.', 'error');
     } finally {
       setAddingStory(false);
     }
@@ -430,10 +445,25 @@ export default function HomeScreen({ navigation, user, unreadChatCount = 0 }) {
         contentContainerStyle={{ paddingBottom: 24 }}
       />
 
+      <StoryEditorModal
+        visible={Boolean(draftStoryUri)}
+        imageUri={draftStoryUri}
+        publishing={addingStory}
+        onClose={() => setDraftStoryUri('')}
+        onPublish={handlePublishStory}
+      />
+
       <StoryViewerModal
         story={activeStory}
         visible={Boolean(activeStory)}
         onClose={() => setActiveStory(null)}
+        onStoryDeleted={(storyId) => {
+          setStories((prev) =>
+            prev.filter((s) => (s.storyId || s.id) !== storyId)
+          );
+          setActiveStory(null);
+          showToast('Moment deleted.', 'info');
+        }}
       />
 
       <CommentsModal

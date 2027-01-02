@@ -21,7 +21,7 @@ const VARIANTS = {
 };
 
 export default function Toast({ toast, onHide, duration = 2600 }) {
-  const translateY = useRef(new Animated.Value(-80)).current;
+  const translateY = useRef(new Animated.Value(80)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export default function Toast({ toast, onHide, duration = 2600 }) {
     const timer = setTimeout(() => {
       Animated.parallel([
         Animated.timing(translateY, {
-          toValue: -80,
+          toValue: 80,
           duration: 200,
           useNativeDriver: true,
         }),
@@ -68,7 +68,7 @@ export default function Toast({ toast, onHide, duration = 2600 }) {
       pointerEvents="none"
       style={{
         position: 'absolute',
-        top: 14,
+        bottom: 24,
         left: 16,
         right: 16,
         zIndex: 9999,

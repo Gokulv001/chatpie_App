@@ -17,6 +17,7 @@ import * as ImagePicker from 'expo-image-picker';
 import Avatar from '../../../../components/Avatar';
 import Toast from '../../../../components/Toast';
 import TypingBubble from '../../../../components/TypingBubble';
+import { ChatMessagesSkeleton } from '../../../../components/Skeleton';
 import { connectSocket } from '../../../../utils/socketClient';
 import {
   deleteMessageApi,
@@ -645,9 +646,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         {loading ? (
-          <View className="flex-1 items-center justify-center">
-            <ActivityIndicator size="large" color="#2563EB" />
-          </View>
+          <ChatMessagesSkeleton />
         ) : (
           <FlatList
             ref={listRef}

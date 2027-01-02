@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Animated, Dimensions, View } from 'react-native';
 
 const TILE_SIZE = (Dimensions.get('window').width - 4) / 3;
@@ -237,6 +237,76 @@ export function ChatListSkeleton() {
             <SkeletonBox width="72%" height={11} borderRadius={5} />
           </View>
           <SkeletonBox width={30} height={10} borderRadius={5} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Shimmer skeleton for 1-to-1 chat message bubbles
+ */
+export function ChatMessagesSkeleton() {
+  const rows = [
+    { me: false, width: '58%' },
+    { me: true, width: '48%' },
+    { me: false, width: '70%' },
+    { me: true, width: '62%' },
+    { me: false, width: '42%' },
+    { me: true, width: '55%' },
+  ];
+  return (
+    <View className="flex-1 px-4 pt-4" style={{ gap: 12 }}>
+      {rows.map((r, i) => (
+        <View
+          key={i}
+          style={{
+            alignSelf: r.me ? 'flex-end' : 'flex-start',
+            width: r.width,
+          }}
+        >
+          <SkeletonBox
+            width="100%"
+            height={i % 3 === 2 ? 56 : 42}
+            borderRadius={18}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Shimmer skeleton for user lists (Followers, Following, New Chat, Insights, Story Viewers)
+ */
+export function UserListSkeleton({ count = 5 }) {
+  return (
+    <View className="py-2" style={{ gap: 12 }}>
+      {Array.from({ length: count }).map((_, i) => (
+        <View key={i} className="flex-row items-center py-1.5">
+          <SkeletonBox width={42} height={42} borderRadius={21} />
+          <View className="ml-3 flex-1" style={{ gap: 6 }}>
+            <SkeletonBox width="48%" height={13} borderRadius={6} />
+            <SkeletonBox width="32%" height={11} borderRadius={5} />
+          </View>
+          <SkeletonBox width={22} height={22} borderRadius={11} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Shimmer skeleton for 3-column Profile Posts / Saved grid
+ */
+export function ProfileGridSkeleton({ count = 6 }) {
+  return (
+    <View className="flex-row flex-wrap -mx-1">
+      {Array.from({ length: count }).map((_, i) => (
+        <View key={i} style={{ width: '33.3333%', padding: 4 }}>
+          <View style={{ aspectRatio: 1 }}>
+            <SkeletonBox width="100%" height="100%" borderRadius={16} />
+          </View>
         </View>
       ))}
     </View>
