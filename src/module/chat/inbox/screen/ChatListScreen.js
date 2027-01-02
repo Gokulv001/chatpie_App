@@ -513,37 +513,18 @@ export default function ChatListScreen({ navigation, user, onUnreadCountChange }
                     >
                       {item.lastMessage || 'Tap to start chatting'}
                     </Text>
-                    <Text className="text-[11px] text-gray-400 ml-2">
-                      {'\u00B7'} {item.time}
-                    </Text>
                   </View>
                 </View>
 
-                <View className="flex-row items-center ml-2 gap-2">
+                <View className="items-end ml-2">
+                  <Text className="text-[11px] text-gray-400">{item.time}</Text>
                   {item.unread > 0 ? (
-                    <View className="min-w-[20px] h-5 rounded-full bg-chatpie-primary items-center justify-center px-1.5">
+                    <View className="mt-1.5 min-w-[20px] h-5 rounded-full bg-chatpie-primary items-center justify-center px-1.5">
                       <Text className="text-[10px] font-bold text-white">
                         {item.unread}
                       </Text>
                     </View>
                   ) : null}
-                  <TouchableOpacity
-                    onPress={() =>
-                      navigation.navigate('CallScreen', {
-                        conversationId: item.conversationId,
-                        otherUser: { ...item.user, online: isOnline(item.user) },
-                        callType: 'video',
-                        direction: 'outgoing',
-                      })
-                    }
-                    className="w-8 h-8 rounded-full bg-slate-50 items-center justify-center"
-                  >
-                    <Ionicons
-                      name="videocam-outline"
-                      size={17}
-                      color="#64748B"
-                    />
-                  </TouchableOpacity>
                 </View>
               </TouchableOpacity>
             )}
