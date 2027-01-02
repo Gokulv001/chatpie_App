@@ -200,7 +200,8 @@ export default function ChatDetailScreen({ route, navigation, user }) {
           setIsBlocked(Boolean(res.settings.isBlocked));
           if (res.settings.draft) setText(res.settings.draft);
         }
-        await markConversationSeenApi(conversationId);
+        setLoading(false);
+        markConversationSeenApi(conversationId).catch(() => {});
       } catch (err) {
         showToast(err.message || 'Could not load messages.', 'error');
       } finally {
