@@ -53,6 +53,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
   const [text, setText] = useState('');
   const [isOtherTyping, setIsOtherTyping] = useState(false);
   const [otherOnline, setOtherOnline] = useState(Boolean(otherUser?.online));
+  const [isSelfOffline, setIsSelfOffline] = useState(false);
   const [replyTo, setReplyTo] = useState(null);
   const [editingMsg, setEditingMsg] = useState(null);
   const [selectedMsg, setSelectedMsg] = useState(null);
@@ -181,17 +182,61 @@ export default function ChatDetailScreen({ route, navigation, user }) {
       });
 
       activeSocket.on('user_online', ({ userId }) => {
-        if (userId === otherUser?.userId) setOtherOnline(true);
+        if (userId === (otherUser?.userId || otherUser?.id)) setOtherOnline(true);
       });
       activeSocket.on('user_offline', ({ userId }) => {
-        if (userId === otherUser?.userId) setOtherOnline(false);
+        if (userId === (otherUser?.userId || otherUser?.id)) {
+          setOtherOnline(false);
+          setIsOtherTyping(false);
+        }
       });
+      activeSocket.on('online_users', ({ userIds = [] }) => {
+        const targetId = otherUser?.userId || otherUser?.id;
+        setOtherOnline(Boolean(targetId && userIds.includes(targetId)));
+      });
+      activeSocket.on('connect', () => {
+        setIsSelfOffline(false);
+        activeSocket.emit('join_conversation', { conversationId });
+      });
+      activeSocket.on('disconnect', () => {
+        setIsSelfOffline(true);
+        setOtherOnline(false);
+        setIsOtherTyping(false);
+      });
+      activeSocket.on('connect_error', () => {
+        setIsSelfOffline(true);
+        setOtherOnline(false);
+        setIsOtherTyping(false);
+      });
+
+      setIsSelfOffline(!activeSocket.connected);
     };
 
     bindSocket();
 
+    // Instant offline/online detection on Web browser
+    const handleWebOffline = () => {
+      setIsSelfOffline(true);
+      setOtherOnline(false);
+      setIsOtherTyping(false);
+    };
+    const handleWebOnline = () => {
+      setIsSelfOffline(false);
+    };
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.addEventListener('offline', handleWebOffline);
+      window.addEventListener('online', handleWebOnline);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        handleWebOffline();
+      }
+    }
+
     return () => {
       mounted = false;
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.removeEventListener('offline', handleWebOffline);
+        window.removeEventListener('online', handleWebOnline);
+      }
       if (activeSocket) {
         activeSocket.emit('leave_conversation', { conversationId });
         activeSocket.off('receive_message');
@@ -204,9 +249,13 @@ export default function ChatDetailScreen({ route, navigation, user }) {
         activeSocket.off('message_delete');
         activeSocket.off('user_online');
         activeSocket.off('user_offline');
+        activeSocket.off('online_users');
+        activeSocket.off('connect');
+        activeSocket.off('disconnect');
+        activeSocket.off('connect_error');
       }
     };
-  }, [conversationId, myUserId, otherUser?.userId]);
+  }, [conversationId, myUserId, otherUser?.id, otherUser?.userId]);
 
   const emitTyping = async (value) => {
     setText(value);
@@ -219,13 +268,93 @@ export default function ChatDetailScreen({ route, navigation, user }) {
     }, 1400);
   };
 
+  const deliverMessage = async (tempId, cleanText, replyPayload) => {
+    const replaceWithReal = (realMsg) => {
+      setMessages((prev) => {
+        const filtered = prev.filter((m) => m.id !== tempId && m.id !== realMsg.id);
+        return [...filtered, realMsg];
+      });
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    };
+
+    const markFailed = () => {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, localStatus: 'failed' } : m))
+      );
+    };
+
+    // If browser/device explicitly offline -> mark failed immediately so Retry shows right away
+    if (
+      Platform.OS === 'web' &&
+      typeof navigator !== 'undefined' &&
+      navigator.onLine === false
+    ) {
+      setIsSelfOffline(true);
+      setOtherOnline(false);
+      markFailed();
+      return;
+    }
+
+    const sock = await connectSocket();
+    if (sock && sock.connected) {
+      let acked = false;
+      const failTimer = setTimeout(() => {
+        if (!acked) markFailed();
+      }, 6000);
+
+      sock.emit(
+        'send_message',
+        { conversationId, text: cleanText, type: 'text', replyTo: replyPayload },
+        (ack) => {
+          acked = true;
+          clearTimeout(failTimer);
+          if (ack?.success && ack?.message) {
+            setIsSelfOffline(false);
+            replaceWithReal(ack.message);
+          } else {
+            markFailed();
+          }
+        }
+      );
+      return;
+    }
+
+    // Fallback to REST API if Socket.IO is temporarily disconnected
+    try {
+      const msg = await sendMessageApi(conversationId, {
+        text: cleanText,
+        type: 'text',
+        replyTo: replyPayload,
+      });
+      if (msg) {
+        setIsSelfOffline(false);
+        replaceWithReal(msg);
+      } else {
+        markFailed();
+      }
+    } catch {
+      markFailed();
+    }
+  };
+
+  const handleRetryMessage = (failedMsg) => {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === failedMsg.id ? { ...m, localStatus: 'sending' } : m
+      )
+    );
+    deliverMessage(failedMsg.id, failedMsg.text, failedMsg.replyTo || null);
+  };
+
   const handleSend = async () => {
     const clean = text.trim();
     if (!clean) return;
 
     setText('');
     const sock = await connectSocket();
-    sock?.emit('typing_stop', { conversationId });
+    if (sock?.connected) {
+      sock.emit('typing_stop', { conversationId });
+    }
 
     if (editingMsg) {
       try {
@@ -252,43 +381,32 @@ export default function ChatDetailScreen({ route, navigation, user }) {
 
     setReplyTo(null);
 
-    // Send directly over Socket.IO when connected (instant delivery + ack)
-    if (sock && sock.connected) {
-      sock.emit(
-        'send_message',
-        { conversationId, text: clean, type: 'text', replyTo: replyPayload },
-        (ack) => {
-          if (ack?.success && ack?.message) {
-            setMessages((prev) =>
-              prev.some((m) => m.id === ack.message.id)
-                ? prev
-                : [...prev, ack.message]
-            );
-            setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
-          } else {
-            showToast(ack?.message || 'Connection lost. Please try again.', 'error');
-          }
-        }
-      );
-      return;
-    }
+    // Optimistic message bubble appears IMMEDIATELY in chat (even while offline!)
+    const tempId = `TEMP_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const nowTime = new Date().toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
 
-    // Fallback to REST only if Socket.IO is temporarily offline
-    try {
-      const msg = await sendMessageApi(conversationId, {
-        text: clean,
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: tempId,
+        conversationId,
+        senderId: myUserId,
         type: 'text',
+        text: clean,
         replyTo: replyPayload,
-      });
-      if (msg) {
-        setMessages((prev) =>
-          prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
-        );
-      }
-      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
-    } catch (err) {
-      showToast(err.message || 'Connection lost. Please try again.', 'error');
-    }
+        deliveredTo: [myUserId],
+        seenBy: [myUserId],
+        time: nowTime,
+        localStatus: 'sending',
+        isOptimistic: true,
+      },
+    ]);
+    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
+
+    await deliverMessage(tempId, clean, replyPayload);
   };
 
   const handlePickImage = async () => {
@@ -442,21 +560,25 @@ export default function ChatDetailScreen({ route, navigation, user }) {
               activeOpacity={0.8}
               className="flex-row items-center flex-1"
             >
-              <Avatar uri={otherAvatar} size={38} online={otherOnline} />
+              <Avatar uri={otherAvatar} size={38} online={!isSelfOffline && otherOnline} />
               <View className="ml-2.5 flex-1">
                 <Text numberOfLines={1} className="text-sm font-extrabold text-gray-900">
                   {otherUser?.name || otherUser?.username || 'Chat'}
                 </Text>
                 <Text
                   className={`text-[11px] font-medium ${
-                    isOtherTyping
+                    isSelfOffline
+                      ? 'text-gray-400'
+                      : isOtherTyping
                       ? 'text-chatpie-primary'
                       : otherOnline
                       ? 'text-emerald-600'
                       : 'text-gray-400'
                   }`}
                 >
-                  {isOtherTyping
+                  {isSelfOffline
+                    ? 'Offline'
+                    : isOtherTyping
                     ? 'typing...'
                     : otherOnline
                     ? 'Active now'
@@ -649,9 +771,23 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                           </Text>
                           {isMe && !item.isDeleted && (
                             <Ionicons
-                              name={isDelivered ? 'checkmark-done' : 'checkmark'}
+                              name={
+                                item.localStatus === 'failed'
+                                  ? 'alert-circle'
+                                  : item.localStatus === 'sending'
+                                  ? 'time-outline'
+                                  : isDelivered
+                                  ? 'checkmark-done'
+                                  : 'checkmark'
+                              }
                               size={13}
-                              color={isSeen ? '#BAE6FD' : 'rgba(255,255,255,0.75)'}
+                              color={
+                                item.localStatus === 'failed'
+                                  ? '#FCA5A5'
+                                  : isSeen
+                                  ? '#BAE6FD'
+                                  : 'rgba(255,255,255,0.75)'
+                              }
                             />
                           )}
                         </View>
@@ -672,10 +808,28 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                     </View>
                   </TouchableOpacity>
 
+                  {/* Failed Retry button (WhatsApp-style when sent while offline) */}
+                  {isMe && item.localStatus === 'failed' && !item.isDeleted && (
+                    <TouchableOpacity
+                      onPress={() => handleRetryMessage(item)}
+                      activeOpacity={0.75}
+                      className="flex-row items-center justify-end mt-1 pr-0.5 gap-1"
+                    >
+                      <Ionicons name="alert-circle" size={13} color="#EF4444" />
+                      <Text className="text-[11px] font-bold text-red-500">
+                        Failed {'\u00B7'} Tap to retry
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
                   {/* WhatsApp / Instagram-style Sent / Delivered / Seen status under latest sent message */}
-                  {isLastMyMessage && !item.isDeleted && (
+                  {isLastMyMessage && !item.isDeleted && item.localStatus !== 'failed' && (
                     <View className="flex-row items-center justify-end mt-1 pr-0.5 gap-1">
-                      {isSeen ? (
+                      {item.localStatus === 'sending' ? (
+                        <Text className="text-[11px] font-medium text-slate-400">
+                          Sending...
+                        </Text>
+                      ) : isSeen ? (
                         <>
                           <Image
                             source={{ uri: otherAvatar }}

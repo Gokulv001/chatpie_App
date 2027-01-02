@@ -30,6 +30,26 @@ export async function toggleFollowUserApi(targetUserId) {
 }
 
 /**
+ * POST /api/users/notifications/follow-requests/:requesterId/accept (protected)
+ */
+export async function acceptFollowRequestApi(requesterId) {
+  const { data } = await axiosInstance.post(
+    `/users/notifications/follow-requests/${requesterId}/accept`
+  );
+  return data;
+}
+
+/**
+ * POST /api/users/notifications/follow-requests/:requesterId/delete (protected)
+ */
+export async function deleteFollowRequestApi(requesterId) {
+  const { data } = await axiosInstance.post(
+    `/users/notifications/follow-requests/${requesterId}/delete`
+  );
+  return data;
+}
+
+/**
  * POST /api/users/notifications/register-token (protected)
  */
 export async function registerPushTokenApi(token) {

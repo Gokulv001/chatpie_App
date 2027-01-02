@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,8 @@ import ConnectionLost from '../../../../components/ConnectionLost';
 import { NotificationsSkeleton } from '../../../../components/Skeleton';
 import { connectSocket } from '../../../../utils/socketClient';
 import {
+  acceptFollowRequestApi,
+  deleteFollowRequestApi,
   fetchNotificationsApi,
   markAllNotificationsReadApi,
   toggleFollowUserApi,
@@ -128,6 +130,41 @@ export default function NotificationsScreen({ navigation }) {
     }
   };
 
+  const handleAcceptRequest = async (item) => {
+    const requesterId = item.user?.userId || item.user?.id;
+    if (!requesterId) return;
+    try {
+      const res = await acceptFollowRequestApi(requesterId);
+      setNotifications((prev) =>
+        prev.map((n) =>
+          n.id === item.id
+            ? {
+                ...n,
+                type: 'follow',
+                text: 'started following you.',
+                isRead: true,
+              }
+            : n
+        )
+      );
+      showToast(res.message || 'Follow request accepted!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not accept request.', 'error');
+    }
+  };
+
+  const handleDeleteRequest = async (item) => {
+    const requesterId = item.user?.userId || item.user?.id;
+    if (!requesterId) return;
+    try {
+      const res = await deleteFollowRequestApi(requesterId);
+      setNotifications((prev) => prev.filter((n) => n.id !== item.id));
+      showToast(res.message || 'Follow request deleted.', 'info');
+    } catch (err) {
+      showToast(err.message || 'Could not delete request.', 'error');
+    }
+  };
+
   const getAvatar = (user) =>
     user?.avatar ||
     `https://ui-avatars.com/api/?name=${encodeURIComponent(
@@ -154,7 +191,24 @@ export default function NotificationsScreen({ navigation }) {
         </Text>
       </View>
 
-      {item.type === 'follow' ? (
+      {item.type === 'follow_request' ? (
+        <View className="flex-row items-center gap-1.5">
+          <TouchableOpacity
+            onPress={() => handleAcceptRequest(item)}
+            activeOpacity={0.85}
+            className="bg-chatpie-primary px-3.5 py-1.5 rounded-full"
+          >
+            <Text className="text-xs font-bold text-white">Accept</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => handleDeleteRequest(item)}
+            activeOpacity={0.85}
+            className="bg-gray-100 px-3 py-1.5 rounded-full"
+          >
+            <Text className="text-xs font-bold text-gray-700">Delete</Text>
+          </TouchableOpacity>
+        </View>
+      ) : item.type === 'follow' ? (
         <TouchableOpacity
           onPress={() => handleToggleFollow(item)}
           className={`px-4 py-1.5 rounded-full ${

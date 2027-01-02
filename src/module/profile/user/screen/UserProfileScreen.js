@@ -79,10 +79,15 @@ export default function UserProfileScreen({ route, navigation }) {
         prev
           ? {
               ...prev,
-              isFollowing: res.isFollowing,
-              followers: res.isFollowing
-                ? (prev.followers || 0) + 1
-                : Math.max(0, (prev.followers || 0) - 1),
+              isFollowing: Boolean(res.isFollowing),
+              isRequested: Boolean(res.isRequested),
+              canMessage: !prev.isPrivate || Boolean(res.isFollowing),
+              followers:
+                res.isFollowing && !prev.isFollowing
+                  ? (prev.followers || 0) + 1
+                  : !res.isFollowing && prev.isFollowing
+                  ? Math.max(0, (prev.followers || 0) - 1)
+                  : prev.followers || 0,
             }
           : prev
       );
@@ -297,6 +302,13 @@ export default function UserProfileScreen({ route, navigation }) {
                             Following
                           </Text>
                         </View>
+                      ) : profile?.isRequested ? (
+                        <View className="bg-slate-100 border border-slate-200 py-3 rounded-2xl items-center justify-center flex-row">
+                          <Ionicons name="time-outline" size={15} color="#475569" />
+                          <Text className="text-xs font-extrabold text-slate-700 ml-1.5">
+                            Requested
+                          </Text>
+                        </View>
                       ) : (
                         <LinearGradient
                           colors={['#2563EB', '#0EA5E9']}
@@ -324,23 +336,26 @@ export default function UserProfileScreen({ route, navigation }) {
                       )}
                     </TouchableOpacity>
 
-                    <TouchableOpacity
-                      onPress={handleMessage}
-                      disabled={messageLoading}
-                      activeOpacity={0.85}
-                      className="flex-1 bg-slate-100 border border-slate-200 rounded-2xl py-3 flex-row items-center justify-center"
-                    >
-                      {messageLoading ? (
-                        <ActivityIndicator size="small" color="#2563EB" />
-                      ) : (
-                        <>
-                          <Ionicons name="chatbubble-outline" size={15} color="#0F172A" />
-                          <Text className="text-xs font-bold text-slate-900 ml-1.5">
-                            Message
-                          </Text>
-                        </>
-                      )}
-                    </TouchableOpacity>
+                    {/* Hide Message button on Private accounts until follow request is accepted */}
+                    {(profile?.canMessage ?? (!profile?.isPrivate || profile?.isFollowing)) ? (
+                      <TouchableOpacity
+                        onPress={handleMessage}
+                        disabled={messageLoading}
+                        activeOpacity={0.85}
+                        className="flex-1 bg-slate-100 border border-slate-200 rounded-2xl py-3 flex-row items-center justify-center"
+                      >
+                        {messageLoading ? (
+                          <ActivityIndicator size="small" color="#2563EB" />
+                        ) : (
+                          <>
+                            <Ionicons name="chatbubble-outline" size={15} color="#0F172A" />
+                            <Text className="text-xs font-bold text-slate-900 ml-1.5">
+                              Message
+                            </Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
                 ) : (
                   <TouchableOpacity
