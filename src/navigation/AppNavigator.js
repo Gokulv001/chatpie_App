@@ -8,6 +8,7 @@ import { getMeApi, signOutApi } from '../module/auth/signin/api/signinApi';
 import { connectSocket, disconnectSocket } from '../utils/socketClient';
 import { useAppTheme } from '../utils/theme';
 import {
+  bindPushNotificationListeners,
   registerForPushNotifications,
   unregisterPushNotifications,
 } from '../utils/pushNotifications';
@@ -99,15 +100,18 @@ export default function AppNavigator() {
       });
     };
 
+    let unbindPush = () => {};
     if (user?.userId) {
       bindIncomingCall();
       registerForPushNotifications();
+      unbindPush = bindPushNotificationListeners();
     } else {
       disconnectSocket();
     }
 
     return () => {
       mounted = false;
+      unbindPush?.();
       activeSocket?.off('incoming_call');
     };
   }, [user?.userId]);

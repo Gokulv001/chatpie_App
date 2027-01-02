@@ -100,7 +100,13 @@ export default function ChatDetailScreen({ route, navigation, user }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [emojiTab, setEmojiTab] = useState('emoji');
   const [attachOpen, setAttachOpen] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordPaused, setRecordPaused] = useState(false);
+  const [recordSec, setRecordSec] = useState(0);
+  const [playingVoiceId, setPlayingVoiceId] = useState('');
+  const [voiceSpeed, setVoiceSpeed] = useState(1);
   const [pollOpen, setPollOpen] = useState(false);
   const [forwardMsg, setForwardMsg] = useState(null);
   const [infoMsg, setInfoMsg] = useState(null);
@@ -120,6 +126,60 @@ export default function ChatDetailScreen({ route, navigation, user }) {
   const listRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const draftTimerRef = useRef(null);
+  const recordTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (isRecording && !recordPaused) {
+      recordTimerRef.current = setInterval(() => {
+        setRecordSec((s) => s + 1);
+      }, 1000);
+      return () => clearInterval(recordTimerRef.current);
+    }
+    return undefined;
+  }, [isRecording, recordPaused]);
+
+  const formatTimer = (sec = 0) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
+
+  const handleStartVoiceRecord = () => {
+    setEmojiOpen(false);
+    setAttachOpen(false);
+    setRecordSec(0);
+    setRecordPaused(false);
+    setIsRecording(true);
+  };
+
+  const handleCancelVoiceRecord = () => {
+    clearInterval(recordTimerRef.current);
+    setIsRecording(false);
+    setRecordPaused(false);
+    setRecordSec(0);
+  };
+
+  const handleSendVoiceNote = async () => {
+    const dur = Math.max(1, recordSec);
+    handleCancelVoiceRecord();
+    const waveform = Array.from({ length: 18 }, (_, i) =>
+      Math.max(4, Math.min(20, Math.round(6 + Math.abs(Math.sin(i * 0.9 + dur)) * 14)))
+    );
+    try {
+      const msg = await sendMessageApi(conversationId, {
+        type: 'audio',
+        text: `Voice message (${formatTimer(dur)})`,
+        mediaDuration: dur,
+        waveform,
+      });
+      if (msg) {
+        setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+      }
+      setTimeout(() => listRef.current?.scrollToOffset({ offset: 0, animated: true }), 80);
+    } catch {
+      showToast('Could not send voice message.', 'error');
+    }
+  };
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type, id: Date.now() });
@@ -888,7 +948,57 @@ export default function ChatDetailScreen({ route, navigation, user }) {
                               </View>
                             ) : null}
 
-                            {item.text ? (
+                            {/* Voice Message Bubble with Waveform & Speed Pill */}
+                            {item.type === 'audio' ? (
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 205, paddingVertical: 2 }}>
+                                <TouchableOpacity
+                                  onPress={() => setPlayingVoiceId((p) => (p === item.id ? '' : item.id))}
+                                  style={{
+                                    width: 34,
+                                    height: 34,
+                                    borderRadius: 17,
+                                    backgroundColor: isMe ? 'rgba(255,255,255,0.22)' : colors.soft,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                  }}
+                                >
+                                  <Ionicons
+                                    name={playingVoiceId === item.id ? 'pause' : 'play'}
+                                    size={17}
+                                    color={isMe ? '#FFFFFF' : colors.primary}
+                                  />
+                                </TouchableOpacity>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flex: 1 }}>
+                                  {(item.waveform?.length ? item.waveform : [6, 12, 18, 9, 15, 20, 10, 14, 7, 16, 12, 8]).slice(0, 14).map((h, i) => (
+                                    <View
+                                      key={i}
+                                      style={{
+                                        width: 3,
+                                        height: Math.max(4, h),
+                                        borderRadius: 2,
+                                        backgroundColor: isMe ? 'rgba(255,255,255,0.85)' : colors.primary,
+                                      }}
+                                    />
+                                  ))}
+                                </View>
+                                <Text style={{ fontSize: 10, fontWeight: '700', color: isMe ? 'rgba(255,255,255,0.85)' : colors.textMuted }}>
+                                  {formatTimer(item.mediaDuration || 0)}
+                                </Text>
+                                <TouchableOpacity
+                                  onPress={() => setVoiceSpeed((s) => (s === 1 ? 1.5 : s === 1.5 ? 2 : 1))}
+                                  style={{
+                                    backgroundColor: isMe ? 'rgba(255,255,255,0.2)' : colors.cardAlt,
+                                    paddingHorizontal: 6,
+                                    paddingVertical: 2,
+                                    borderRadius: 999,
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 10, fontWeight: '800', color: isMe ? '#FFFFFF' : colors.text }}>
+                                    {voiceSpeed}x
+                                  </Text>
+                                </TouchableOpacity>
+                              </View>
+                            ) : item.text ? (
                               <Text
                                 style={{
                                   fontSize: item.type === 'sticker' ? 38 : fontSize,
@@ -968,7 +1078,7 @@ export default function ChatDetailScreen({ route, navigation, user }) {
             style={{
               position: 'absolute',
               right: 14,
-              bottom: 186,
+              bottom: 74,
               width: 40,
               height: 40,
               borderRadius: 20,
@@ -1003,86 +1113,200 @@ export default function ChatDetailScreen({ route, navigation, user }) {
           </View>
         ) : null}
 
-        {/* Input Pill + Send Button (Mockup Style) */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingTop: 8, paddingBottom: 6, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.headerBg }}>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.inputBg, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, borderWidth: 1, borderColor: colors.border }}>
-            <TouchableOpacity onPress={() => setEmojiOpen((p) => !p)} style={{ marginRight: 8 }}>
-              <Ionicons name="happy-outline" size={22} color={colors.textSecondary} />
-            </TouchableOpacity>
-            <TextInput
-              style={{ flex: 1, fontSize: 14, color: colors.text, paddingVertical: 6, outlineStyle: 'none' }}
-              placeholder="Type a message..."
-              placeholderTextColor={colors.textMuted}
-              value={text}
-              onChangeText={emitTyping}
-              onSubmitEditing={() => handleSend()}
-            />
-            <TouchableOpacity onPress={() => setAttachOpen((p) => !p)} style={{ marginLeft: 6 }}>
-              {sendingImage ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="attach" size={22} color={colors.textSecondary} />}
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => handlePickMedia({ camera: true })} style={{ marginLeft: 8 }}>
-              <Ionicons name="camera-outline" size={22} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-          <TouchableOpacity onPress={() => handleSend()} style={{ backgroundColor: themeColor, marginLeft: 8, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name={editingMsg ? 'checkmark' : 'send'} size={18} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
+        {/* Voice Recorder Bottom Card (WhatsApp Image #4) */}
+        {isRecording ? (
+          <View
+            style={{
+              backgroundColor: colors.card,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              paddingHorizontal: 18,
+              paddingTop: 14,
+              paddingBottom: 16,
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
+              gap: 14,
+            }}
+          >
+            <View className="flex-row items-center justify-between">
+              <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>
+                {formatTimer(recordSec)}
+              </Text>
+              <View className="flex-row items-center gap-2">
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: recordPaused ? colors.textMuted : '#EF4444' }} />
+                <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted }}>
+                  {recordPaused ? 'Paused' : 'Recording voice note...'}
+                </Text>
+              </View>
+            </View>
 
-        {/* Always-Visible Quick Emoji & Sticker Strip (Mockup Style) */}
-        <View style={{ paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.headerBg }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: 'center', gap: 14 }}>
-            {['❤️', '😂', '👍', '🔥', '😮', '😢', '🙏', '😎'].map((em) => (
-              <TouchableOpacity key={em} onPress={() => setText((prev) => prev + em)}>
-                <Text style={{ fontSize: 22 }}>{em}</Text>
+            <View className="flex-row items-center justify-between gap-3">
+              <TouchableOpacity
+                onPress={handleCancelVoiceRecord}
+                style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Ionicons name="trash-outline" size={21} color="#EF4444" />
               </TouchableOpacity>
-            ))}
-            <TouchableOpacity
-              onPress={() => setEmojiOpen((p) => !p)}
-              style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.cardAlt, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Ionicons name={emojiOpen ? 'chevron-down' : 'add'} size={17} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
 
-        {/* Full Emoji / Sticker Drawer when "+" tapped */}
-        {emojiOpen ? (
-          <View style={{ paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border, gap: 8 }}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-              {QUICK_STICKERS.map((st) => (
-                <TouchableOpacity
-                  key={st}
-                  onPress={async () => {
-                    setEmojiOpen(false);
-                    const msg = await sendMessageApi(conversationId, { type: 'sticker', text: st }).catch(() => null);
-                    if (msg) setMessages((prev) => [...prev, msg]);
-                  }}
-                  style={{ backgroundColor: colors.cardAlt, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 }}
-                >
-                  <Text style={{ fontSize: 28 }}>{st}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+              <TouchableOpacity
+                onPress={() => setRecordPaused((p) => !p)}
+                style={{ flex: 1, height: 46, borderRadius: 23, backgroundColor: colors.cardAlt, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+              >
+                <Ionicons name={recordPaused ? 'play' : 'pause'} size={18} color={colors.text} />
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.text }}>
+                  {recordPaused ? 'Resume' : 'Pause'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={handleSendVoiceNote}
+                style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: themeColor, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Ionicons name="send" size={19} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
           </View>
-        ) : null}
+        ) : (
+          <>
+            {/* Clean Single-Row WhatsApp Input Bar (Stays ABOVE panels!) */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingTop: 6, paddingBottom: 8, backgroundColor: chatBg }}>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, borderWidth: 1, borderColor: colors.border }}>
+                <TouchableOpacity onPress={() => { setEmojiOpen((p) => !p); setAttachOpen(false); }} style={{ marginRight: 8 }}>
+                  <Ionicons name={emojiOpen ? 'keypad-outline' : 'happy-outline'} size={22} color={emojiOpen ? colors.primary : colors.textSecondary} />
+                </TouchableOpacity>
+                <TextInput
+                  style={{ flex: 1, fontSize: 15, color: colors.text, paddingVertical: 6, outlineStyle: 'none' }}
+                  placeholder="Message"
+                  placeholderTextColor={colors.textMuted}
+                  value={text}
+                  onFocus={() => { setEmojiOpen(false); setAttachOpen(false); }}
+                  onChangeText={emitTyping}
+                  onSubmitEditing={() => handleSend()}
+                />
+                <TouchableOpacity onPress={() => { setAttachOpen((p) => !p); setEmojiOpen(false); }} style={{ marginLeft: 6 }}>
+                  {sendingImage ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="attach" size={22} color={attachOpen ? colors.primary : colors.textSecondary} />}
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => handlePickMedia({ camera: true })} style={{ marginLeft: 10 }}>
+                  <Ionicons name="camera-outline" size={22} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+              <TouchableOpacity
+                onPress={() => (text.trim() || editingMsg ? handleSend() : handleStartVoiceRecord())}
+                style={{ backgroundColor: themeColor, marginLeft: 8, width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Ionicons
+                  name={editingMsg ? 'checkmark' : text.trim() ? 'send' : 'mic'}
+                  size={20}
+                  color="#FFFFFF"
+                />
+              </TouchableOpacity>
+            </View>
 
-        {/* Always-Visible Sleek Attachment Dock (Camera / Gallery / View Once / Location / Poll / More) */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingTop: 8, paddingBottom: 10, paddingHorizontal: 6, backgroundColor: colors.headerBg, borderTopWidth: 1, borderTopColor: colors.border }}>
-          {[
-            { icon: 'camera-outline', label: 'Camera', onPress: () => handlePickMedia({ camera: true }) },
-            { icon: 'image-outline', label: 'Gallery', onPress: () => handlePickMedia() },
-            { icon: 'eye-off-outline', label: 'View Once', onPress: () => handlePickMedia({ isViewOnce: true }) },
-            { icon: 'location-outline', label: 'Location', onPress: handleShareLocation },
-            { icon: 'bar-chart-outline', label: 'Poll', onPress: () => setPollOpen(true) },
-            { icon: 'grid-outline', label: 'More', onPress: () => setSettingsOpen(true) },
-          ].map((item) => (
-            <TouchableOpacity key={item.label} onPress={item.onPress} style={{ alignItems: 'center', gap: 3, minWidth: 52 }}>
-              <Ionicons name={item.icon} size={22} color={colors.textSecondary} />
-              <Text style={{ fontSize: 10, fontWeight: '600', color: colors.textMuted }}>{item.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+            {/* Attachment Sheet BELOW Input Bar (WhatsApp Image #1) */}
+            {attachOpen ? (
+              <View
+                style={{
+                  backgroundColor: colors.card,
+                  borderTopLeftRadius: 24,
+                  borderTopRightRadius: 24,
+                  paddingTop: 10,
+                  paddingBottom: 18,
+                  paddingHorizontal: 14,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.border,
+                }}
+              >
+                <View className="items-center mb-3">
+                  <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
+                  {[
+                    { icon: 'images', label: 'Gallery', color: '#2563EB', onPress: () => handlePickMedia() },
+                    { icon: 'camera', label: 'Camera', color: '#EC4899', onPress: () => handlePickMedia({ camera: true }) },
+                    { icon: 'location', label: 'Location', color: '#10B981', onPress: handleShareLocation },
+                    { icon: 'eye-off', label: 'View Once', color: '#0EA5E9', onPress: () => handlePickMedia({ isViewOnce: true }) },
+                    { icon: 'bar-chart', label: 'Poll', color: '#F59E0B', onPress: () => { setAttachOpen(false); setPollOpen(true); } },
+                    { icon: 'grid', label: 'More', color: '#8B5CF6', onPress: () => { setAttachOpen(false); setSettingsOpen(true); } },
+                  ].map((item) => (
+                    <TouchableOpacity
+                      key={item.label}
+                      onPress={item.onPress}
+                      style={{ width: '25%', alignItems: 'center', gap: 6 }}
+                    >
+                      <View style={{ width: 58, height: 36, borderRadius: 18, backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}>
+                        <Ionicons name={item.icon} size={19} color={item.color} />
+                      </View>
+                      <Text style={{ fontSize: 11, fontWeight: '600', color: colors.textSecondary }}>{item.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {/* Emoji / Sticker Panel BELOW Input Bar (WhatsApp Image #2) */}
+            {emojiOpen ? (
+              <View style={{ backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border, paddingBottom: 12 }}>
+                <View className="flex-row items-center justify-between px-4 py-2" style={{ borderBottomWidth: 1, borderBottomColor: colors.borderSoft }}>
+                  <View style={{ flexDirection: 'row', backgroundColor: colors.cardAlt, borderRadius: 999, padding: 3 }}>
+                    {[
+                      { key: 'emoji', icon: 'happy-outline', label: 'Emoji' },
+                      { key: 'stickers', icon: 'sparkles-outline', label: 'Stickers' },
+                    ].map((t) => {
+                      const active = emojiTab === t.key;
+                      return (
+                        <TouchableOpacity
+                          key={t.key}
+                          onPress={() => setEmojiTab(t.key)}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            paddingHorizontal: 14,
+                            paddingVertical: 5,
+                            borderRadius: 999,
+                            backgroundColor: active ? colors.card : 'transparent',
+                            gap: 5,
+                          }}
+                        >
+                          <Ionicons name={t.icon} size={15} color={active ? colors.primary : colors.textMuted} />
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: active ? colors.text : colors.textMuted }}>{t.label}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  <TouchableOpacity onPress={() => setText((prev) => prev.slice(0, -1))} style={{ padding: 6 }}>
+                    <Ionicons name="backspace-outline" size={21} color={colors.textSecondary} />
+                  </TouchableOpacity>
+                </View>
+
+                {emojiTab === 'emoji' ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 10, paddingTop: 10, rowGap: 10 }}>
+                    {['😀', '😂', '🤣', '😍', '🥰', '😘', '😎', '🤔', '😭', '😡', '🥳', '✨', '🔥', '❤️', '💖', '👍', '🙏', '👏', '🎉', '💯', '🚀', '☕', '🌟', '😢'].map((em) => (
+                      <TouchableOpacity key={em} onPress={() => setText((prev) => prev + em)} style={{ width: '12.5%', alignItems: 'center' }}>
+                        <Text style={{ fontSize: 24 }}>{em}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ) : (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 14, paddingTop: 12, gap: 12 }}>
+                    {QUICK_STICKERS.map((st) => (
+                      <TouchableOpacity
+                        key={st}
+                        onPress={async () => {
+                          setEmojiOpen(false);
+                          const msg = await sendMessageApi(conversationId, { type: 'sticker', text: st }).catch(() => null);
+                          if (msg) setMessages((prev) => [...prev, msg]);
+                        }}
+                        style={{ backgroundColor: colors.cardAlt, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 }}
+                      >
+                        <Text style={{ fontSize: 30 }}>{st}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+              </View>
+            ) : null}
+          </>
+        )}
       </KeyboardAvoidingView>
 
       {/* Full Chat Info Modal */}

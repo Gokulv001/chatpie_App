@@ -6,8 +6,10 @@ import {
   registerPushTokenApi,
   unregisterPushTokenApi,
 } from '../module/notifications/activity/api/notificationApi';
+import { startCallSession } from '../module/chat/call/callSession';
 
 const PUSH_TOKEN_KEY = 'chatpie_fcm_token';
+let lastHandledNotificationId = '';
 
 // Suppress push banners while the app is open in foreground;
 // show system push notifications only when incoming in background / closed.
@@ -41,6 +43,14 @@ export async function registerForPushNotifications() {
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#2563EB',
+      });
+      await Notifications.setNotificationChannelAsync('incoming_calls', {
+        name: 'Incoming Calls',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 650, 450, 650],
+        lightColor: '#2563EB',
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        bypassDnd: true,
       });
     }
 
@@ -90,4 +100,58 @@ export async function unregisterPushNotifications() {
   } catch {
     // Non-blocking cleanup
   }
+}
+
+/**
+ * Opens Incoming Call UI when user taps an incoming_call push notification
+ * (both from background and cold-start from closed app).
+ */
+export function handleCallNotificationResponse(response) {
+  if (!response) return false;
+  const notifId = response?.notification?.request?.identifier || '';
+  if (notifId && notifId === lastHandledNotificationId) return false;
+
+  const data = response?.notification?.request?.content?.data || {};
+  if (data?.type !== 'incoming_call' || !data?.callerId) return false;
+
+  if (notifId) lastHandledNotificationId = notifId;
+
+  startCallSession({
+    conversationId: String(data.conversationId || ''),
+    callId: String(data.callId || ''),
+    callType: data.callType === 'video' ? 'video' : 'audio',
+    direction: 'incoming',
+    otherUser: {
+      id: String(data.callerId),
+      userId: String(data.callerId),
+      name: String(data.callerName || data.callerUsername || 'Caller'),
+      username: String(data.callerUsername || 'user'),
+      avatar: String(data.callerAvatar || ''),
+      verified: data.callerVerified === 'true' || data.callerVerified === true,
+    },
+  });
+  return true;
+}
+
+/**
+ * Binds notification tap listeners for background + closed-app cold-start call launch.
+ */
+export function bindPushNotificationListeners() {
+  if (Platform.OS === 'web') return () => {};
+
+  // Handle cold-start tap when app was completely closed
+  Notifications.getLastNotificationResponseAsync()
+    .then((response) => {
+      if (response) handleCallNotificationResponse(response);
+    })
+    .catch(() => {});
+
+  // Handle tap while app is backgrounded
+  const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+    handleCallNotificationResponse(response);
+  });
+
+  return () => {
+    sub?.remove?.();
+  };
 }

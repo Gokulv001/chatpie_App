@@ -95,6 +95,7 @@ const getWebRTC = () => {
 };
 
 const RINGTONE_SOURCE = require('../../../../../assets/ringtone.mp3');
+const RINGBACK_SOURCE = require('../../../../../assets/ringback.wav');
 
 // Safe lazy loader for expo-audio (custom incoming ringtone on Android/iOS)
 let expoAudioCache = undefined;
@@ -687,6 +688,8 @@ export default function CallScreen({ session, route, navigation }) {
     let ctx = null;
     let intervalId = null;
     let usedInCallRing = false;
+    let usedInCallRingback = false;
+    let cancelled = false;
 
     if (status === 'incoming') {
       // Mobile haptic vibration alongside ringtone
@@ -695,26 +698,46 @@ export default function CallScreen({ session, route, navigation }) {
           Vibration.vibrate([0, 650, 450, 650], true);
         } catch {}
 
-        // Play custom Catwoman BGM ringtone via expo-audio (when compiled into binary)
-        const expoAudio = getExpoAudio();
-        if (expoAudio?.createAudioPlayer) {
-          try {
-            nativePlayer = expoAudio.createAudioPlayer(RINGTONE_SOURCE);
-            nativePlayer.loop = true;
-            nativePlayer.play?.();
-          } catch {
-            nativePlayer = null;
-          }
-        } else {
-          // Fallback for older APKs without expo-audio compiled yet
+        // Ensure audio plays loudly even if device is in silent mode, then play ringtone
+        const startMobileRing = async () => {
+          const expoAudio = getExpoAudio();
           const inCall = getInCallManager();
-          if (inCall?.startRingtone) {
+          let startedCustom = false;
+
+          if (expoAudio?.createAudioPlayer) {
+            try {
+              if (typeof expoAudio.setAudioModeAsync === 'function') {
+                await expoAudio.setAudioModeAsync({
+                  playsInSilentMode: true,
+                  shouldPlayInBackground: false,
+                  interruptionMode: 'doNotMix',
+                });
+              }
+              if (cancelled) return;
+              const player = expoAudio.createAudioPlayer(RINGTONE_SOURCE);
+              player.loop = true;
+              try {
+                player.volume = 1;
+              } catch {}
+              player.play?.();
+              nativePlayer = player;
+              startedCustom = true;
+            } catch {
+              nativePlayer = null;
+              startedCustom = false;
+            }
+          }
+
+          // Reliable system ringtone fallback if expo-audio isn't built or throws
+          if (!startedCustom && !cancelled && inCall?.startRingtone) {
             try {
               inCall.startRingtone('_DEFAULT_');
               usedInCallRing = true;
             } catch {}
           }
-        }
+        };
+
+        startMobileRing();
       } else if (typeof window !== 'undefined' && typeof window.Audio === 'function') {
         // Web browser: play custom Catwoman BGM MP3 directly
         try {
@@ -730,6 +753,48 @@ export default function CallScreen({ session, route, navigation }) {
           }
         } catch {}
       }
+    }
+
+    // Outgoing ringback tone ("dru-dru") on Mobile via expo-audio (with InCallManager fallback)
+    if ((status === 'calling' || status === 'ringing') && Platform.OS !== 'web') {
+      const startMobileRingback = async () => {
+        const expoAudio = getExpoAudio();
+        const inCall = getInCallManager();
+        let started = false;
+
+        if (expoAudio?.createAudioPlayer) {
+          try {
+            if (typeof expoAudio.setAudioModeAsync === 'function') {
+              await expoAudio.setAudioModeAsync({
+                playsInSilentMode: true,
+                shouldPlayInBackground: false,
+                interruptionMode: 'doNotMix',
+              });
+            }
+            if (cancelled) return;
+            const player = expoAudio.createAudioPlayer(RINGBACK_SOURCE);
+            player.loop = true;
+            try {
+              player.volume = 1;
+            } catch {}
+            player.play?.();
+            nativePlayer = player;
+            started = true;
+          } catch {
+            nativePlayer = null;
+            started = false;
+          }
+        }
+
+        if (!started && !cancelled && inCall?.startRingback) {
+          try {
+            inCall.startRingback('_DEFAULT_');
+            usedInCallRingback = true;
+          } catch {}
+        }
+      };
+
+      startMobileRingback();
     }
 
     // Outgoing ringback tone on Web
@@ -770,6 +835,7 @@ export default function CallScreen({ session, route, navigation }) {
     }
 
     return () => {
+      cancelled = true;
       if (htmlRingtone) {
         try {
           htmlRingtone.pause?.();
@@ -785,6 +851,11 @@ export default function CallScreen({ session, route, navigation }) {
       if (usedInCallRing) {
         try {
           getInCallManager()?.stopRingtone?.();
+        } catch {}
+      }
+      if (usedInCallRingback) {
+        try {
+          getInCallManager()?.stopRingback?.();
         } catch {}
       }
       if (intervalId) clearInterval(intervalId);
